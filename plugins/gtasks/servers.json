@@ -11,8 +11,8 @@
       "name": "gtasks",
       "plugin": "gtasks",
       "group": "workspace-user",
-      "kind": "discovery",
-      "curated": null,
+      "kind": "curated+discovery",
+      "curated": "src/servers/gtasks.ts",
       "apis": [
         {
           "api": "tasks",
@@ -61,6 +61,12 @@
           ]
         }
       },
+      "scopes": [
+        "https://www.googleapis.com/auth/keep",
+        "https://www.googleapis.com/auth/keep.readonly",
+        "https://www.googleapis.com/auth/tasks",
+        "https://www.googleapis.com/auth/tasks.readonly"
+      ],
       "label": "Tasks and Keep: Google Tasks task lists and tasks, plus Google Keep notes."
     }
   ],

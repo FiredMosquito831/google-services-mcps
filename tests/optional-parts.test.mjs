@@ -120,12 +120,12 @@ test('the held-back lines name the part and how to add it; no other line changes
   const gtasks = await reqsOf('gtasks', 'all');
   const held = heldBackBy(gtasks, 'readwrite', [], resolveScopes(gtasks, 'readwrite').scopes);
   assert.deepEqual(Object.keys(held.optional), ['keep']);
-  assert.equal(held.optional.keep.tools.length, 7);
+  assert.equal(held.optional.keep.tools.length, 8);
   assert.deepEqual(held.needsProfile, {});
   const lines = [];
   await runScopes({ group: 'workspace-user', servers: ['gtasks'], json: false, profile: 'readwrite' }, registry(), { log: (t) => lines.push(t), warn: () => undefined });
   const text = lines.join('\n');
-  assert.match(text, /Held back: the optional part "keep" \(7 tool\(s\)\)\. Add it with --with keep \(in the chat: auth_login with "with": \["keep"\]\)\./);
+  assert.match(text, /Held back: the optional part "keep" \(8 tool\(s\)\)\. Add it with --with keep \(in the chat: auth_login with "with": \["keep"\]\)\./);
   assert.match(text, /Optional parts \(left out of every profile unless named with --with\): keep\./);
 });
 

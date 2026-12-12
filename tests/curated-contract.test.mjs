@@ -167,6 +167,9 @@ const DOCS = [
   'chromeuxreport.v1',
   // Q038: the curated appsscript_get_content reads Apps Script files here.
   'script.v1',
+  'tasks.v1',
+  'keep.v1',
+  'youtube.v3',
 ];
 
 /**
@@ -334,7 +337,7 @@ function problemsOf(call) {
 // ---------------------------------------------------------------------------
 // The servers and their tools.
 
-const SERVERS = ['gmail', 'gcalendar', 'gdrive', 'searchconsole', 'cloud', 'gads', 'workspace-admin', 'gchat', 'gcontacts', 'gclassroom', 'gapps', 'ganalytics', 'gfirebase', 'gai', 'gmaps', 'gplay', 'meet', 'gsearch', 'gtm', 'gbusiness'];
+const SERVERS = ['gmail', 'gcalendar', 'gdrive', 'searchconsole', 'cloud', 'gads', 'workspace-admin', 'gchat', 'gcontacts', 'gclassroom', 'gtasks', 'gapps', 'ganalytics', 'gfirebase', 'gai', 'gmaps', 'gplay', 'meet', 'gsearch', 'gtm', 'gbusiness', 'gyoutube'];
 const tools = new Map();
 for (const mod of SERVERS) {
   const { buildTools } = await import(DIST(`servers/${mod}.js`));
@@ -355,6 +358,10 @@ writeFileSync(LARGE_FILE, Buffer.alloc(6 * 1024 * 1024, 1));
 // 2.12.0: the Play build upload reads an Android App Bundle from disk.
 const AAB_FILE = join(attachDir, 'app-release.aab');
 writeFileSync(AAB_FILE, Buffer.from('an Android App Bundle'));
+const VIDEO_FILE = join(attachDir, 'clip.mp4');
+writeFileSync(VIDEO_FILE, Buffer.from('fake mp4 bytes'));
+const THUMB_FILE = join(attachDir, 'thumb.png');
+writeFileSync(THUMB_FILE, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
 
 /** A message to reply to: the headers a reply reads, and a text part Gmail keeps apart (only an attachment id). */
 const replyable = (call) => {
@@ -1468,6 +1475,18 @@ const CASES = {
       respond: () => ({ scriptId: 'script-123', files: [{ name: 'Code', type: 'SERVER_JS', source: 'function hi() {}' }] }),
     },
   ],
+
+  // Step 4 (gtasks & gyoutube curated modules):
+  tasks_list_all: [
+    { args: {}, expect: ['tasks.tasklists.list', 'tasks.tasks.list'], respond: () => ({ items: [{ id: 'list-1', title: 'Main' }] }) },
+    { args: { tasklist_id: 'list-1', include_completed: true }, expect: ['tasks.tasks.list'] },
+  ],
+  tasks_complete: [{ args: { task_id: 't1', tasklist_id: 'list-1' }, prepare: true, expect: ['tasks.tasks.get', 'tasks.tasks.patch'] }],
+  keep_list_notes: [{ args: { page_size: 10 }, expect: ['keep.notes.list'] }],
+  youtube_search_videos: [{ args: { query: 'typescript mcp', max_results: 5 }, expect: ['youtube.search.list'] }],
+  youtube_get_video: [{ args: { video_ids: ['vid1', 'vid2'] }, expect: ['youtube.videos.list'] }],
+  youtube_upload_video: [{ args: { video_path: VIDEO_FILE, title: 'Demo Clip', privacy_status: 'private' }, prepare: true, expect: ['youtube.videos.insert'] }],
+  youtube_set_thumbnail: [{ args: { video_id: 'vid1', image_path: THUMB_FILE }, prepare: true, expect: ['youtube.thumbnails.set'] }],
 };
 
 /** Tools that cannot run here, with the reason. Counted. */
@@ -1480,7 +1499,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 200, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 207, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

@@ -107,10 +107,10 @@
       "description": "Read and manage Google Tasks (task lists, tasks, due dates, completing and moving tasks), plus Google Keep notes on Workspace accounts.",
       "whenToUse": "Use for to-dos and Google Tasks, or Google Keep notes. Examples: \"what's on my task list\", \"add a task to call the bank on Friday\", \"mark the report task done\", \"find my Keep note about the trip\".",
       "flows": [
-        { "title": "Read tasks", "steps": ["{tool:tasks_tasklists_list}, then {tool:tasks_tasks_list} with tasklist (showCompleted and showHidden true to include completed tasks)."] },
-        { "title": "Add or complete", "steps": ["{tool:tasks_tasks_insert} with tasklist and a body with title, notes and due (a date, such as 2026-11-06T00:00:00.000Z).", "Complete a task with {tool:tasks_tasks_patch} and the body {\"status\": \"completed\"}."] },
+        { "title": "Read tasks", "steps": ["{tool:tasks_list_all} summarizes all task lists and open tasks (or pass tasklist_id)."] },
+        { "title": "Add or complete", "steps": ["{tool:tasks_tasks_insert} with tasklist and a body with title, notes and due (a date, such as 2026-11-06T00:00:00.000Z).", "Complete or reopen one in one call with {tool:tasks_complete} (asks first after reading the title)."] },
         { "title": "Reorder or move a task", "steps": ["{tool:tasks_tasks_move} with tasklist and task: previous for another position, parent to make it a subtask, destinationTasklist to move it to another list.", "A new list: {tool:tasks_tasklists_insert} with a title."] },
-        { "title": "Keep notes", "steps": ["{tool:keep_notes_list}, then {tool:keep_notes_get}."] }
+        { "title": "Keep notes", "steps": ["{tool:keep_list_notes} for clean note summaries, then {tool:keep_notes_get} if full details are needed."] }
       ],
       "notes": [
         "A task's due date keeps the date only: Google discards the time of day.",
@@ -175,11 +175,11 @@
       "whenToUse": "Use for YouTube channels, videos, playlists, comments, or YouTube Analytics (views, watch time, subscribers), and for Blogger blogs. Examples: \"my channel's views last month\", \"search YouTube for cooking videos\", \"list comments on my latest video\".",
       "flows": [
         { "title": "Your channel", "steps": ["{tool:youtube_channels_list} with part snippet,statistics and mine true."] },
-        { "title": "Videos", "steps": ["{tool:youtube_search_list} with part snippet, q and type video, then {tool:youtube_videos_list} with id and part snippet,statistics."] },
+        { "title": "Videos & uploads", "steps": ["{tool:youtube_search_videos} concisely searches videos/channels/playlists, and {tool:youtube_get_video} returns stats, duration and tags for up to 50 IDs.", "{tool:youtube_upload_video} uploads a local video file (asks twice, defaults to private), and {tool:youtube_set_thumbnail} sets a PNG/JPEG thumbnail."] },
         { "title": "Analytics", "steps": ["{tool:ytanalyt_reports_query} with ids channel==MINE, startDate, endDate and metrics (views,estimatedMinutesWatched)."] },
         { "title": "Comments", "steps": ["{tool:youtube_comment_threads_list} with videoId; {tool:youtube_comments_insert} replies (a change: it asks first)."] }
       ],
-      "notes": ["search.list has its own daily bucket of 100 calls (1 unit each); most other calls use the project's 10,000-unit day, where videos.update, comments.insert and captions.list cost 50 each.", "{tool:youtube_videos_update} replaces the parts it sends (it asks twice): read the video first and send the whole part back. Video, thumbnail and caption uploads are not available here."]
+      "notes": ["search.list has its own daily bucket of 100 calls (1 unit each); most other calls use the project's 10,000-unit day, where videos.update, comments.insert and captions.list cost 50 each.", "{tool:youtube_videos_update} replaces the parts it sends (it asks twice): read the video first and send the whole part back. Use {tool:youtube_upload_video} and {tool:youtube_set_thumbnail} to upload videos or thumbnails from local paths."]
     },
     "gbusiness": {
       "description": "Google Business Profile: list accounts and locations, read and update a location's details, verifications, performance (calls, website clicks, direction requests, search keywords), place actions and notifications.",

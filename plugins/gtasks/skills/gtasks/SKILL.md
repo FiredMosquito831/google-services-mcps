@@ -23,12 +23,12 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 
 ### 1. Read tasks
 
-1. `tasks_tasklists_list`, then `tasks_tasks_list` with tasklist (showCompleted and showHidden true to include completed tasks).
+1. `tasks_list_all` summarizes all task lists and open tasks (or pass tasklist_id).
 
 ### 2. Add or complete
 
 1. `tasks_tasks_insert` with tasklist and a body with title, notes and due (a date, such as 2026-11-06T00:00:00.000Z).
-2. Complete a task with `tasks_tasks_patch` and the body {"status": "completed"}.
+2. Complete or reopen one in one call with `tasks_complete` (asks first after reading the title).
 
 ### 3. Reorder or move a task
 
@@ -37,7 +37,7 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 
 ### 4. Keep notes
 
-1. `keep_notes_list`, then `keep_notes_get`.
+1. `keep_list_notes` for clean note summaries, then `keep_notes_get` if full details are needed.
 
 ## Notes
 
@@ -54,7 +54,7 @@ Reads never ask for approval. Tools that change or delete data are listed only w
 
 ## Tools
 
-The `gtasks` MCP server lists up to 29 tools with the `all` toolset: 11 read, 12 write, 6 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 10 of them plus the runtime tools.
+The `gtasks` MCP server lists up to 32 tools with the `all` toolset: 13 read, 13 write, 6 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 10 of them plus the runtime tools.
 
 ## APIs
 

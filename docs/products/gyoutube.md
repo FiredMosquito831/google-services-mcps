@@ -43,6 +43,7 @@ In the chat: `auth_login` with `"with": ["monetary"]`. The analytics and reporti
 
 | Area | Tools | Safety | What it does |
 |---|---|---|---|
+| Hand-written search & uploads | `youtube_search_videos`, `youtube_get_video`, `youtube_set_thumbnail` (write), `youtube_upload_video` (destructive) | read, write, destructive | Search concisely, read video stats/details, set PNG/JPEG thumbnail (<= 2 MB), or upload a local video with SHA-256 preview & protected-path check (`private` default) |
 | Search and read | `youtube_search_list`, `youtube_videos_batch_get_stats`, comment threads and comments list, playlists list | read | Search videos, read video statistics, read comments and playlists |
 | Write | `youtube_playlists_insert`, `youtube_playlists_update`, `youtube_comments_insert`, `youtube_comments_update`, `youtube_comment_threads_insert` | write | Create or change playlists, reply to or edit comments |
 | | `youtube_comments_mark_as_spam`, and the comment moderation tool | write | Mark a comment as spam or set its moderation status |
@@ -77,7 +78,7 @@ The fee is UNVERIFIED. The default is 10,000 units per day for all endpoints, ex
 
 ## Caveats
 
-- Videos, thumbnails and caption tracks cannot be uploaded from here: `videos.insert`, `thumbnails.set`, `captions.insert`, `captions.update`, `captions.download`, `channelBanners.insert`, `watermarks.set` and the playlist image methods are media uploads or downloads, which the per-method tools and the gateway both skip (they are media methods). Uploading wants a hand-written tool with a local path, like the Play bundle upload, and is reported for its own change. `youtube_captions_list` lists the tracks and their metadata; it does not return the caption text.
+- Caption tracks (`captions.insert`, `captions.update`, `captions.download`), `channelBanners.insert`, `watermarks.set` and playlist image uploads remain unexposed (use YouTube Studio); use `youtube_upload_video` and `youtube_set_thumbnail` for video and thumbnail uploads with local-path safety checks. `youtube_captions_list` lists the tracks and their metadata; it does not return the caption text.
 - The error code for the daily cap is UNVERIFIED, and a `quotaExceeded` 403 is the daily cap, not a burst limit: retrying it the same day cannot succeed.
 - Report jobs expire after 60 days. Download each report once and keep it.
 - The daily download limits for Reporting are UNVERIFIED.

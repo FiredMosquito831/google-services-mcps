@@ -18,8 +18,10 @@ import { buildTools as buildGchat } from './gchat.js';
 import { buildTools as buildGclassroom } from './gclassroom.js';
 import { buildTools as buildGcontacts } from './gcontacts.js';
 import { buildTools as buildGdrive } from './gdrive.js';
+import { buildTools as buildGtasks } from './gtasks.js';
 import { buildTools as buildGapps } from './gapps.js';
 import { buildTools as buildGfirebase } from './gfirebase.js';
+import { buildTools as buildGyoutube } from './gyoutube.js';
 import { buildTools as buildGmail } from './gmail.js';
 import { buildTools as buildGmaps } from './gmaps.js';
 import { buildTools as buildGplay } from './gplay.js';
@@ -43,9 +45,11 @@ const CURATED: Record<string, Builder> = {
   'src/servers/gbusiness.ts': buildGbusiness,
   'src/servers/gcontacts.ts': buildGcontacts,
   'src/servers/gclassroom.ts': buildGclassroom,
+  'src/servers/gtasks.ts': buildGtasks,
   'src/servers/gapps.ts': buildGapps,
   'src/servers/ganalytics.ts': buildGanalytics,
   'src/servers/gfirebase.ts': buildGfirebase,
+  'src/servers/gyoutube.ts': buildGyoutube,
   'src/servers/gai.ts': buildGai,
   'src/servers/gmaps.ts': buildGmaps,
   'src/servers/meet.ts': buildMeet,

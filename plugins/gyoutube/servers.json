@@ -11,8 +11,8 @@
       "name": "gyoutube",
       "plugin": "gyoutube",
       "group": "business",
-      "kind": "discovery",
-      "curated": null,
+      "kind": "curated+discovery",
+      "curated": "src/servers/gyoutube.ts",
       "apis": [
         {
           "api": "youtube",
@@ -66,6 +66,13 @@
           "youtube_comments_insert"
         ]
       },
+      "scopes": [
+        "https://www.googleapis.com/auth/youtube",
+        "https://www.googleapis.com/auth/youtube.force-ssl",
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtubepartner"
+      ],
       "label": "YouTube and Blogger: YouTube Data, YouTube Analytics and YouTube Reporting APIs, plus Blogger."
     }
   ],
@@ -113,6 +120,7 @@
       "https://www.googleapis.com/auth/youtube.channel-memberships.creator",
       "https://www.googleapis.com/auth/youtube.force-ssl",
       "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube.upload",
       "https://www.googleapis.com/auth/youtubepartner",
       "https://www.googleapis.com/auth/youtubepartner-channel-audit",
       "https://www.googleapis.com/auth/yt-analytics-monetary.readonly",

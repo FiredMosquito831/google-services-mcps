@@ -2590,7 +2590,7 @@
       "group": "workspace-user",
       "server": {
         "name": "gtasks",
-        "curated": null
+        "curated": "tasks"
       },
       "generated": [
         {
@@ -3261,7 +3261,7 @@
       "group": "business",
       "server": {
         "name": "gyoutube",
-        "curated": null
+        "curated": "youtube"
       },
       "generated": [
         {

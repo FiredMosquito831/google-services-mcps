@@ -60,6 +60,16 @@
     "title": "Server health"
   },
   {
+    "name": "mcp__plugin_gtasks_gtasks__keep_list_notes",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/keep",
+      "https://www.googleapis.com/auth/keep.readonly"
+    ],
+    "methodId": "keep.notes.list",
+    "title": "List Google Keep notes cleanly"
+  },
+  {
     "name": "mcp__plugin_gtasks_gtasks__keep_media_download",
     "kind": "read",
     "scopes": [
@@ -124,6 +134,25 @@
     ],
     "methodId": "keep.notes.permissions.batchDelete",
     "title": "keep.notes.permissions.batchDelete"
+  },
+  {
+    "name": "mcp__plugin_gtasks_gtasks__tasks_complete",
+    "kind": "write",
+    "scopes": [
+      "https://www.googleapis.com/auth/tasks"
+    ],
+    "methodId": "tasks.tasks.patch",
+    "title": "Complete or reopen a Google Task"
+  },
+  {
+    "name": "mcp__plugin_gtasks_gtasks__tasks_list_all",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/tasks",
+      "https://www.googleapis.com/auth/tasks.readonly"
+    ],
+    "methodId": "tasks.tasks.list",
+    "title": "List Google Task lists and tasks"
   },
   {
     "name": "mcp__plugin_gtasks_gtasks__tasks_tasklists_delete",

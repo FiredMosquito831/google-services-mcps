@@ -40,6 +40,7 @@ In the chat: `auth_login` with `"with": ["keep"]`. Without it, the Keep tools do
 
 | Area | Tools | Safety | What it does |
 |---|---|---|---|
+| Hand-written tasks & Keep | `tasks_list_all` (read), `tasks_complete` (write), `keep_list_notes` (read, optional `--with keep`) | read, write | Summarize all lists & open tasks, complete/reopen a task with title preview, or read compact Keep note summaries |
 | Task lists and tasks (read) | `tasks_tasklists_list`, `tasks_tasklists_get`, `tasks_tasks_list`, `tasks_tasks_get` | read | List and read lists and tasks |
 | Tasks (write) | `tasks_tasks_insert`, `tasks_tasks_update`, `tasks_tasks_patch`, `tasks_tasks_move` | write | Add, change, complete and move tasks |
 | | `tasks_tasklists_insert`, `tasks_tasklists_update`, `tasks_tasklists_patch` | write | Create and change lists |

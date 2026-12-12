@@ -566,6 +566,18 @@
     "title": "youtube.comments.update"
   },
   {
+    "name": "mcp__plugin_gyoutube_gyoutube__youtube_get_video",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+      "https://www.googleapis.com/auth/youtubepartner"
+    ],
+    "methodId": "youtube.videos.list",
+    "title": "Get YouTube video details and stats"
+  },
+  {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_i18n_languages_list",
     "kind": "read",
     "scopes": [
@@ -950,6 +962,18 @@
     "title": "youtube.search.list"
   },
   {
+    "name": "mcp__plugin_gyoutube_gyoutube__youtube_search_videos",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.readonly",
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+      "https://www.googleapis.com/auth/youtubepartner"
+    ],
+    "methodId": "youtube.search.list",
+    "title": "Search YouTube videos"
+  },
+  {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_set_moderation_status",
     "kind": "write",
     "scopes": [
@@ -957,6 +981,18 @@
     ],
     "methodId": "youtube.comments.setModerationStatus",
     "title": "youtube.comments.setModerationStatus"
+  },
+  {
+    "name": "mcp__plugin_gyoutube_gyoutube__youtube_set_thumbnail",
+    "kind": "write",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+      "https://www.googleapis.com/auth/youtubepartner"
+    ],
+    "methodId": "youtube.thumbnails.set",
+    "title": "Set YouTube video custom thumbnail"
   },
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_subscriptions_delete",
@@ -1039,6 +1075,18 @@
     "scopes": [],
     "methodId": "youtube.thirdPartyLinks.update",
     "title": "youtube.thirdPartyLinks.update"
+  },
+  {
+    "name": "mcp__plugin_gyoutube_gyoutube__youtube_upload_video",
+    "kind": "destructive",
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl",
+      "https://www.googleapis.com/auth/youtubepartner"
+    ],
+    "methodId": "youtube.videos.insert",
+    "title": "Upload a video to YouTube"
   },
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_video_categories_list",

@@ -77,7 +77,8 @@ test('resolveScopes: an unnamed part scope is never picked, even when the greedy
 
 test('gyoutube: without --with monetary every profile and toolset resolves as before; with it, monetary is asked for', async () => {
   const cfg = loadConfig({ GSM_TOKEN_DIR: tempDir('gsm-scope-part-cfg-') });
-  for (const toolset of ['all', 'google', 'curated']) {
+  // curated holds only the 4 YouTube Data v3 tools (no youtubeAnalytics), while all and google include analytics reports.
+  for (const toolset of ['all', 'google']) {
     const reqs = await requirementsFor(['gyoutube'], cfg, { ...quiet, ...(toolset !== 'all' ? { toolset } : {}) });
     for (const profile of PROFILES) {
       const without = resolveScopes(reqs, profile);

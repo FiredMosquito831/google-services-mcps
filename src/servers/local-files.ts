@@ -2,7 +2,8 @@
  * Local files a tool sends to Google (Gmail attachments, Drive uploads): the guard that keeps Google sign-in data on this
  * machine, and the content type of a file by its extension. Shared by gmail.ts and gdrive.ts.
  */
-import { realpathSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, relative } from 'node:path';
 import type { RuntimeConfig } from '../core/config.js';
 import { adcFilePath } from '../core/adc.js';
@@ -25,6 +26,11 @@ export const MIME_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.avi': 'video/x-msvideo',
   '.zip': 'application/zip',
   '.doc': 'application/msword',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -83,4 +89,15 @@ export function checkLocalFile(given: string, blocked: readonly string[], noun: 
     throw new Error(`${noun} "${given}" is refused: it is in the folder that holds Google sign-in data (tokens, client secrets or keys).`);
   }
   return { path: real, size: statSync(real).size };
+}
+
+/** Streams a local file to compute its lowercase hex SHA-256 without buffering the full file. */
+export function sha256Of(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256');
+    createReadStream(path)
+      .on('data', (chunk) => hash.update(chunk))
+      .on('end', () => resolve(hash.digest('hex')))
+      .on('error', reject);
+  });
 }

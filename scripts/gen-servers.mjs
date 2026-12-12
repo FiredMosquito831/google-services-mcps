@@ -57,6 +57,8 @@ const CURATED_FILES = {
   tagmanager: 'src/servers/gtm.ts',
   business: 'src/servers/gbusiness.ts',
   gapps: 'src/servers/gapps.ts',
+  tasks: 'src/servers/gtasks.ts',
+  youtube: 'src/servers/gyoutube.ts',
 };
 
 const ID_PATTERN = /^[a-z]+$/;

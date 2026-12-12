@@ -1103,7 +1103,7 @@ test('runServer: google on gtm, gyoutube and gbusiness lists the lean list and t
   for (const [id, tools] of Object.entries(BUSINESS_LEAN)) {
     const dir = tempDir(`gsm-toolset-${id}-`);
     // gtm has a hand-written tool since 2.14.0, so its entry carries the curated module as well.
-    const entry = id === 'gtm' ? curatedEntry(dir, id, 'gtm') : generatedEntry(dir, id);
+    const entry = id === 'gtm' || id === 'gyoutube' ? curatedEntry(dir, id, id) : generatedEntry(dir, id);
     const tokenDir = fakeLogin(dir, id, 'business');
     const unset = await withClient(entry, childEnv(dir, tokenDir), listTools);
     const google = await withClient(entry, childEnv(dir, tokenDir, { GSM_TOOLSET: 'google' }), async (c) => ({ tools: await listTools(c), health: await health(c) }));
@@ -1216,7 +1216,7 @@ test('runServer: google on gplay (service account key) lists its 18 configured t
 test('runServer: google on gtasks and gapps lists the lean list and the runtime tools, with the same schemas as all', async () => {
   // gmeet left the pure-generated path in 2.6.0; gapps gained curated appsscript_get_content for Q038.
   const entries = [
-    ['gtasks', LEAN_GOOGLE.gtasks, (dir) => generatedEntry(dir, 'gtasks')],
+    ['gtasks', LEAN_GOOGLE.gtasks, (dir) => curatedEntry(dir, 'gtasks', 'gtasks')],
     ['gapps', LEAN_GOOGLE.gapps, (dir) => curatedEntry(dir, 'gapps', 'gapps')],
   ];
   for (const [id, tools, makeEntry] of entries) {

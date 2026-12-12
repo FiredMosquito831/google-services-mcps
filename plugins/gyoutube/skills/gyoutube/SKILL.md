@@ -25,9 +25,10 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 
 1. `youtube_channels_list` with part snippet,statistics and mine true.
 
-### 2. Videos
+### 2. Videos & uploads
 
-1. `youtube_search_list` with part snippet, q and type video, then `youtube_videos_list` with id and part snippet,statistics.
+1. `youtube_search_videos` concisely searches videos/channels/playlists, and `youtube_get_video` returns stats, duration and tags for up to 50 IDs.
+2. `youtube_upload_video` uploads a local video file (asks twice, defaults to private), and `youtube_set_thumbnail` sets a PNG/JPEG thumbnail.
 
 ### 3. Analytics
 
@@ -40,7 +41,7 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 ## Notes
 
 - search.list has its own daily bucket of 100 calls (1 unit each); most other calls use the project's 10,000-unit day, where videos.update, comments.insert and captions.list cost 50 each.
-- `youtube_videos_update` replaces the parts it sends (it asks twice): read the video first and send the whole part back. Video, thumbnail and caption uploads are not available here.
+- `youtube_videos_update` replaces the parts it sends (it asks twice): read the video first and send the whole part back. Use `youtube_upload_video` and `youtube_set_thumbnail` to upload videos or thumbnails from local paths.
 
 ## Untrusted content
 
@@ -52,7 +53,7 @@ Reads never ask for approval. Tools that change or delete data are listed only w
 
 ## Tools
 
-The `gyoutube` MCP server lists up to 132 tools with the `all` toolset: 59 read, 51 write, 22 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 10 of them plus the runtime tools.
+The `gyoutube` MCP server lists up to 136 tools with the `all` toolset: 61 read, 52 write, 23 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 10 of them plus the runtime tools.
 
 ## APIs
 
