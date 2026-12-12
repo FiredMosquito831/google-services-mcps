@@ -83,7 +83,7 @@ test('kinds follow classifyMethod: list_recent, download and get_values read; cr
   // 2.1.0+: drive_trash_file, drive_untrash_file and drive_update_file work their approval out in prepare (a preview alone is never shown).
   assert.deepEqual(
     [...tools.values()].filter((t) => t.prepare).map((t) => t.name).sort(),
-    ['drive_trash_file', 'drive_untrash_file', 'drive_update_file'],
+    ['drive_copy_file', 'drive_trash_file', 'drive_untrash_file', 'drive_update_file'],
   );
   for (const t of tools.values()) assert.equal(t.inputSchema.confirm, undefined, `${t.name}: no model-controlled confirm`);
 });
@@ -495,4 +495,79 @@ test('GD5: drive_download caches sequential exported chunks across offset calls 
   assert.equal(chunks.length, 3);
   assert.equal(calls.filter((c) => c.path.endsWith('/export')).length, 1, 'sequential offsets reuse cached export without repeat export calls');
   assert.equal(Buffer.concat(chunks).length, bytes.length);
+});
+
+test('gdrive curated copy, permissions, docs, sheets and slides tools shape clean outputs and support comments_included', async () => {
+  reset((call) => {
+    if (call.url.includes('/permissions')) {
+      return { permissions: [{ id: 'p1', type: 'user', role: 'writer', emailAddress: 'a@example.com', displayName: 'Alice' }], nextPageToken: 'next-p' };
+    }
+    if (call.method === 'POST' && call.url.endsWith('/copy')) {
+      return { id: 'copy-1', name: 'Q4 Copy', mimeType: 'application/vnd.google-apps.document', parents: ['folder-2'], webViewLink: 'https://docs.google.com/c' };
+    }
+    if (call.url.includes('/files/folder-2')) return { id: 'folder-2', name: 'Archive' };
+    if (call.url.includes('/files/f1')) return { id: 'f1', name: 'Q4', mimeType: 'application/vnd.google-apps.document' };
+    if (call.url.includes('docs.googleapis.com')) {
+      return {
+        documentId: 'doc-1',
+        title: 'Spec',
+        revisionId: 'r1',
+        commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED',
+        comments: { c1: { content: 'Look good' } },
+        tabs: [{ tabProperties: { tabId: 't0', title: 'Overview' }, documentTab: { body: { content: [{ paragraph: { elements: [{ textRun: { content: 'Hello Docs' } }] } }] } } }],
+      };
+    }
+    if (call.url.includes('sheets.googleapis.com')) {
+      return {
+        spreadsheetId: 'sheet-1',
+        spreadsheetUrl: 'https://docs.google.com/s',
+        properties: { title: 'Budget', locale: 'en_US', timeZone: 'UTC' },
+        sheets: [{ properties: { sheetId: 0, title: 'Summary', index: 0, sheetType: 'GRID', gridProperties: { rowCount: 100, columnCount: 10 } } }],
+        commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED',
+      };
+    }
+    if (call.url.includes('/pages/p1')) {
+      return {
+        objectId: 'p1',
+        pageType: 'SLIDE',
+        pageElements: [{ shape: { text: { textElements: [{ textRun: { content: 'Slide 1 Body' } }] } } }],
+        slideProperties: { notesPage: { pageElements: [{ shape: { text: { textElements: [{ textRun: { content: 'Speaker note' } }] } } }] } },
+        commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED',
+      };
+    }
+    if (call.url.includes('slides.googleapis.com')) {
+      return {
+        presentationId: 'pres-1',
+        title: 'Deck',
+        slides: [{ objectId: 'p1', pageElements: [{ shape: { text: { textElements: [{ textRun: { content: 'Intro' } }] } } }] }],
+        commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED',
+      };
+    }
+    return {};
+  });
+
+  const perms = await run('drive_list_permissions', { file_id: 'f1' });
+  assert.deepEqual(perms.permissions, [{ id: 'p1', type: 'user', role: 'writer', email: 'a@example.com', display_name: 'Alice' }]);
+  assert.equal(perms.next_page_token, 'next-p');
+
+  const copyTool = tools.get('drive_copy_file');
+  const prep = await copyTool.prepare({ file_id: 'f1', name: 'Q4 Copy', parent_id: 'folder-2' }, ctx);
+  assert.equal(prep.preview.source_name, 'Q4');
+  assert.equal(prep.preview.destination_folder, 'Archive');
+  const copied = await run('drive_copy_file', { file_id: 'f1', name: 'Q4 Copy', parent_id: 'folder-2', copy_comments: true });
+  assert.equal(copied.id, 'copy-1');
+
+  const doc = await run('docs_get_document', { document_id: 'doc-1', comments_included: true });
+  assert.equal(doc.tabs[0].text, 'Hello Docs');
+  assert.equal(doc.comments_view_mode, 'COMMENTS_VIEW_MODE_INCLUDED');
+
+  const ss = await run('sheets_get_spreadsheet', { spreadsheet_id: 'sheet-1', ranges: ['Summary!A1:B2'], comments_included: true });
+  assert.equal(ss.sheets[0].title, 'Summary');
+  assert.equal(ss.comments_view_mode, 'COMMENTS_VIEW_MODE_INCLUDED');
+
+  const pres = await run('slides_get_presentation', { presentation_id: 'pres-1', comments_included: true });
+  assert.equal(pres.slides[0].text[0], 'Intro');
+  const page = await run('slides_get_page', { presentation_id: 'pres-1', page_object_id: 'p1', comments_included: true });
+  assert.deepEqual(page.text, ['Slide 1 Body']);
+  assert.deepEqual(page.notes, ['Speaker note']);
 });

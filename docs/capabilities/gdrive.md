@@ -4,11 +4,11 @@ Google Drive files, labels and activity, plus Docs, Sheets, Slides, Forms and Bo
 
 - Plugin: `gdrive`, MCP server: `gdrive`, login: Desktop OAuth client, then `login workspace-user`
 - Install: `claude plugin install gdrive@google-services-mcps`
-- Tools: 200 total. Curated 21, per-method 175, gateway 3. Read 94, write 78, destructive 27, dynamic 1.
+- Tools: 206 total. Curated 27, per-method 175, gateway 3. Read 99, write 79, destructive 27, dynamic 1.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 200, google 26, curated 24 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 206, google 26, curated 30 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -25,24 +25,24 @@ The tools that match Google's official MCP server for this product (https://deve
 | `drive_search` | `search_files` | Takes Drive's own query syntax (q), not the dialect of Google's search_files (title, parentId, owner); the same searches can be written in either. Sends corpora=allDrives with 400 fallback to corpora=user. |
 | `drive_list_recent` | `list_recent_files` |  |
 | `drive_get_file` | `get_file_metadata` |  |
-| `drive_permissions_list` | `get_file_permissions` | Generated drive.permissions.list: raw Drive PermissionList JSON (fields, nextPageToken), not Google's hosted permissions[] summary. |
+| `drive_list_permissions` | `get_file_permissions` | Curated wrapper over drive.permissions.list: returns compact flat permission rows (id, type, role, email, domain, expiration) instead of raw PermissionList JSON. |
 | `drive_read_text` | `read_file_content` | PDF and image text is not read: Drive has no public text-extraction call. Office and OpenDocument text is taken from the downloaded file, since Drive exports only Google files. |
 | `drive_download` | `download_file_content` |  |
 | `drive_create_file` | `create_file` | Converts to a Google type only when google_type is given; Google's create_file converts by default. |
-| `drive_files_copy` | `copy_file` | Generated drive.files.copy: raw Drive File shape with a nested body/requestBody (title, parents), not Google's flat title/parentId copy_file. |
-| `docs_documents_get` | `read_doc` | Generated Docs documents.get: full raw Document JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) reads file-level Drive comment threads into a separate comments array, not the hosted in-response comments. |
+| `drive_copy_file` | `copy_file` | Curated copy_file with flat name, parent_id, description, copy_comments and a read-only prepare preview. |
+| `docs_get_document` | `read_doc` | Curated read_doc returning extracted tab/body text and supporting comments_included (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED, includeTabsContent=true, suggestionsViewMode=SUGGESTIONS_INLINE). |
 | `docs_documents_batch_update` | `update_doc` |  |
 | `sheets_get_values` | `get_values` |  |
-| `sheets_spreadsheets_get` | `get_spreadsheet` | Generated Sheets spreadsheets.get: raw Spreadsheet JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output. |
+| `sheets_get_spreadsheet` | `get_spreadsheet` | Curated get_spreadsheet returning compact sheet metadata, named ranges and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED). |
 | `sheets_spreadsheets_batch_update` | `update_spreadsheet` |  |
 | `sheets_write_values` | `update_values`, `update_formulas` | One tool for Google's update_values and update_formulas: value_input data (RAW) or formulas (USER_ENTERED), always given. |
 | `sheets_insert_rows` | `insert_dimension` |  |
-| `slides_presentations_get` | `read_presentation` | Generated Slides presentations.get: raw Presentation JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output. |
-| `slides_presentations_pages_get` | `read_slide_page` | Generated Slides presentations.pages.get: raw Page JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output. |
+| `slides_get_presentation` | `read_presentation` | Curated read_presentation returning per-slide text, speaker notes and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED). |
+| `slides_get_page` | `read_slide_page` | Curated read_slide_page returning single-page text, speaker notes and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED). |
 | `slides_pages_get_thumbnail` | `read_slide_page_thumbnail` | The generated name is cut to fit the 64-character tool name budget. |
 | `slides_presentations_batch_update` | `update_presentation` |  |
 
-## Curated tools (21)
+## Curated tools (27)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -52,11 +52,14 @@ The tools that match Google's official MCP server for this product (https://deve
 | `auth_login` | write | Sign in to Google | (none) |
 | `auth_setup_client` | write | Save the Google OAuth client | (none) |
 | `auth_status` | read | Sign-in status | (none) |
+| `docs_get_document` | read | Read a Google Doc | drive, drive.file, +3 more |
+| `drive_copy_file` | write | Copy a Drive file | drive, drive.file |
 | `drive_create_file` | write | Create or upload Drive file | drive, drive.file |
 | `drive_create_folder` | write | Create Drive folder | drive, drive.file |
 | `drive_create_text_file` | write | Create Drive text file | drive, drive.file |
 | `drive_download` | read | Download Drive file | drive, drive.file, +1 more |
 | `drive_get_file` | read | Get Drive file | drive, drive.metadata, +2 more |
+| `drive_list_permissions` | read | List Drive file permissions | drive, drive.file, +3 more |
 | `drive_list_recent` | read | List recent Drive files | drive, drive.metadata, +2 more |
 | `drive_read_text` | read | Read Drive file as text | drive, drive.readonly |
 | `drive_search` | read | Search Drive | drive, drive.metadata, +2 more |
@@ -64,9 +67,12 @@ The tools that match Google's official MCP server for this product (https://deve
 | `drive_untrash_file` | write | Restore Drive file from trash | drive, drive.file, +1 more |
 | `drive_update_file` | write | Update Drive file metadata | drive, drive.file |
 | `health` | read | Server health | (none) |
+| `sheets_get_spreadsheet` | read | Read spreadsheet metadata | drive, drive.file, +3 more |
 | `sheets_get_values` | read | Read spreadsheet values | drive, drive.file, +3 more |
 | `sheets_insert_rows` | write | Insert spreadsheet rows or columns | drive, drive.file, +1 more |
 | `sheets_write_values` | write | Write spreadsheet values | drive, drive.file, +1 more |
+| `slides_get_page` | read | Read one slide or page | drive, drive.file, +3 more |
+| `slides_get_presentation` | read | Read a Google Slides presentation | drive, drive.file, +3 more |
 
 ## Per-method tools (175)
 

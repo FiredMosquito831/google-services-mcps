@@ -37,7 +37,8 @@ Start with `--profile readonly`. Writes need a `readwrite` login and the plugin 
 | Create | `drive_create_folder`, `drive_create_text_file`, `drive_create_file` | write | Create a folder, a text file, a blank Google Doc, Sheet or Slides, or upload content or a local file (converted to a Google type if asked) |
 | Change | `drive_update_file` | write | Rename, move, star or describe a file (metadata only; the type is never changed) |
 | Sheets | `sheets_get_values` (read), `sheets_write_values`, `sheets_insert_rows` (write) | read, write | Read a range, write values or formulas (`value_input` must say which), insert rows or columns |
-| Trash | `drive_trash_file` (destructive), `drive_untrash_file` (write) | destructive, write | Move a file to trash, and restore it from trash |
+| Docs & Slides (read) | `docs_get_document`, `slides_get_presentation`, `slides_get_page` | read | Read Doc text/tabs, Slides presentation text & speaker notes, or single slide page, each with optional `comments_included` |
+| Sharing (read) & Copy | `drive_list_permissions` (read), `drive_copy_file` (write) | read, write | List file permissions as clean summaries, or copy a file with flat arguments and a preview |
 | Per-method (175) | | mixed | Drive v3 files, permissions, comments, shared drives; Drive Labels (26); Sheets (17); Forms (10); Docs (3); Slides (5); Drive Activity; Books (51) |
 | Gateway (2 APIs) | `api_search`, `api_describe`, `api_call` | read, read, dynamic | Drive v2 (75 methods) and Drive Labels v2beta (26 methods) |
 
@@ -80,7 +81,7 @@ Drive is included with Google Workspace. It allows 1,000,000 quota units per min
 - `drive_read_text` does not read text out of a PDF or an image: Drive has no public call for that, and this server has no PDF reader, so the call refuses and points to `drive_download` rather than return nonsense (to OCR a file in Drive, upload or convert it to a Google Doc first). A spreadsheet is read one sheet at a time (Drive's CSV export is one sheet deep): the answer names the sheet it read, lists the others, and `sheet` reads one by name (requiring Drive or Sheets read scopes).
 - `drive_search` queries `corpora=allDrives` with `includeItemsFromAllDrives=true` and `supportsAllDrives=true` (falling back to `corpora=user` on HTTP 400) and surfaces `incomplete_search: true` if Drive stops early.
 - `drive_download` returns base64 content directly without writing to disk, and caches exported Google Docs/Sheets/Slides in memory across sequential `offset` parts within the session.
-- Generated parity notes: `drive_files_copy`, `drive_permissions_list`, `docs_documents_get`, `sheets_spreadsheets_get`, `slides_presentations_get` and `slides_presentations_pages_get` expose raw Google JSON shapes without the hosted `commentsIncluded` switch (`drive_read_text` with `include_comments` reads Drive file comment threads separately).
+- Task-shaped readers in `google`: `drive_list_permissions`, `drive_copy_file`, `docs_get_document`, `sheets_get_spreadsheet`, `slides_get_presentation` and `slides_get_page` shape clean summaries and support `comments_included` (`commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED`); raw per-method tools (`drive_files_copy`, `drive_permissions_list`, `docs_documents_get`, `sheets_spreadsheets_get`, `slides_presentations_get`, `slides_presentations_pages_get`) remain available in `all`.
 - Drive Labels, Drive Activity and Books quotas are UNVERIFIED. The Drive Labels pages disagree.
 - The gateway reaches the Drive v2 API. Check each method with `api_describe` before a call.
 - Drive scope classification is UNVERIFIED. A public OAuth app may need Google's review for its scopes.

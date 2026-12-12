@@ -566,6 +566,18 @@
     "title": "docs.documents.get"
   },
   {
+    "name": "mcp__plugin_gdrive_gdrive__docs_get_document",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/documents",
+      "https://www.googleapis.com/auth/documents.readonly"
+    ],
+    "title": "Read a Google Doc"
+  },
+  {
     "name": "mcp__plugin_gdrive_gdrive__dri_update_label_enabled_app_settings",
     "kind": "write",
     "scopes": [
@@ -863,6 +875,15 @@
     "title": "drive.comments.update"
   },
   {
+    "name": "mcp__plugin_gdrive_gdrive__drive_copy_file",
+    "kind": "write",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file"
+    ],
+    "title": "Copy a Drive file"
+  },
+  {
     "name": "mcp__plugin_gdrive_gdrive__drive_create_file",
     "kind": "write",
     "scopes": [
@@ -1122,6 +1143,18 @@
       "https://www.googleapis.com/auth/drive.readonly"
     ],
     "title": "Get Drive file"
+  },
+  {
+    "name": "mcp__plugin_gdrive_gdrive__drive_list_permissions",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/drive.metadata",
+      "https://www.googleapis.com/auth/drive.metadata.readonly",
+      "https://www.googleapis.com/auth/drive.readonly"
+    ],
+    "title": "List Drive file permissions"
   },
   {
     "name": "mcp__plugin_gdrive_gdrive__drive_list_recent",
@@ -1861,6 +1894,18 @@
     "title": "sheets.spreadsheets.getByDataFilter"
   },
   {
+    "name": "mcp__plugin_gdrive_gdrive__sheets_get_spreadsheet",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/spreadsheets",
+      "https://www.googleapis.com/auth/spreadsheets.readonly"
+    ],
+    "title": "Read spreadsheet metadata"
+  },
+  {
     "name": "mcp__plugin_gdrive_gdrive__sheets_get_values",
     "kind": "read",
     "scopes": [
@@ -2040,6 +2085,30 @@
       "https://www.googleapis.com/auth/spreadsheets"
     ],
     "title": "Write spreadsheet values"
+  },
+  {
+    "name": "mcp__plugin_gdrive_gdrive__slides_get_page",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/presentations",
+      "https://www.googleapis.com/auth/presentations.readonly"
+    ],
+    "title": "Read one slide or page"
+  },
+  {
+    "name": "mcp__plugin_gdrive_gdrive__slides_get_presentation",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/presentations",
+      "https://www.googleapis.com/auth/presentations.readonly"
+    ],
+    "title": "Read a Google Slides presentation"
   },
   {
     "name": "mcp__plugin_gdrive_gdrive__slides_pages_get_thumbnail",

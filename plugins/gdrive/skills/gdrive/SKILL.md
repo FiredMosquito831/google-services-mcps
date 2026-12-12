@@ -38,12 +38,12 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 
 ### 4. Edit a Doc
 
-1. `docs_documents_get` for its structure, then `docs_documents_batch_update` (it can delete content, so it asks twice). replaceAllText needs no index; inserts need one from the structure.
+1. `docs_get_document` for its structure and text (with comments_included if needed), then `docs_documents_batch_update` (it can delete content, so it asks twice). replaceAllText needs no index; inserts need one from the structure.
 
-### 5. Create, change or remove
+### 5. Create, change, copy or remove
 
-1. `drive_create_file` makes a blank Doc, Sheet or Slides deck, or uploads text, base64 or a local file; `drive_create_folder` makes a folder.
-2. `drive_update_file` renames (name), moves (parent_id, or add_parent_id and remove_parent_id), stars or describes a file; it never changes the file's type.
+1. `drive_create_file` makes a blank Doc, Sheet or Slides deck, or uploads text, base64 or a local file; `drive_create_folder` makes a folder; `drive_copy_file` copies an existing file.
+2. `drive_update_file` renames (name), moves (parent_id, or add_parent_id and remove_parent_id), stars or describes a file; it never changes the file's type. `drive_list_permissions` shows who has access.
 3. `drive_trash_file` moves a file to the trash (it asks twice); `drive_untrash_file` restores it.
 
 ## Notes
@@ -60,7 +60,7 @@ Reads never ask for approval. Tools that change or delete data are listed only w
 
 ## Tools
 
-The `gdrive` MCP server lists up to 200 tools with the `all` toolset: 94 read, 78 write, 27 destructive and 1 dynamic (decided per call), counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 19 of them plus the runtime tools. The gateway APIs below are reached through `api_search` (find a method), `api_describe` (its parameters) and `api_call` (run it).
+The `gdrive` MCP server lists up to 206 tools with the `all` toolset: 99 read, 79 write, 27 destructive and 1 dynamic (decided per call), counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 19 of them plus the runtime tools. The gateway APIs below are reached through `api_search` (find a method), `api_describe` (its parameters) and `api_call` (run it).
 
 ## APIs
 

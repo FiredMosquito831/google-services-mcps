@@ -136,7 +136,9 @@ const DOCS = [
   'gmail.v1',
   'calendar.v3',
   'drive.v3',
+  'docs.v1',
   'sheets.v4',
+  'slides.v1',
   'searchconsole.v1',
   'cloudresourcemanager.v3',
   'serviceusage.v1',
@@ -671,6 +673,27 @@ const CASES = {
     { args: { file_id: 'file-1', description: '' }, expect: ['drive.files.update'] },
   ],
   drive_untrash_file: [{ args: { file_id: 'file-1' }, prepare: true, expect: ['drive.files.get', 'drive.files.update'] }],
+  drive_list_permissions: [{ args: { file_id: 'file-1', page_size: 25, page_token: 'p1' }, expect: ['drive.permissions.list'] }],
+  drive_copy_file: [
+    {
+      args: { file_id: 'file-1', name: 'Copy', parent_id: 'folder-1', description: 'Backup copy', copy_comments: true },
+      prepare: true,
+      expect: ['drive.files.get', 'drive.files.copy'],
+    },
+  ],
+  docs_get_document: [
+    { args: { document_id: 'doc-1' }, expect: ['docs.documents.get'] },
+    { args: { document_id: 'doc-1', comments_included: true }, expect: ['docs.documents.get'], sends: { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED', includeTabsContent: 'true', suggestionsViewMode: 'SUGGESTIONS_INLINE' } },
+  ],
+  sheets_get_spreadsheet: [
+    { args: { spreadsheet_id: 'sheet-1', comments_included: true, ranges: ['Sheet1!A1:B2'] }, expect: ['sheets.spreadsheets.get'], sends: { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } },
+  ],
+  slides_get_presentation: [
+    { args: { presentation_id: 'pres-1', comments_included: true }, expect: ['slides.presentations.get'], sends: { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } },
+  ],
+  slides_get_page: [
+    { args: { presentation_id: 'pres-1', page_object_id: 'page-1', comments_included: true }, expect: ['slides.presentations.pages.get'], sends: { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } },
+  ],
 
   // searchconsole
   sc_sites_list: [{ args: {}, expect: ['webmasters.sites.list'] }],
@@ -1442,7 +1465,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 186, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 192, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

@@ -1953,20 +1953,20 @@
             "drive_search",
             "drive_list_recent",
             "drive_get_file",
-            "drive_permissions_list",
+            "drive_list_permissions",
             "drive_read_text",
             "drive_download",
             "drive_create_file",
-            "drive_files_copy",
-            "docs_documents_get",
+            "drive_copy_file",
+            "docs_get_document",
             "docs_documents_batch_update",
             "sheets_get_values",
-            "sheets_spreadsheets_get",
+            "sheets_get_spreadsheet",
             "sheets_spreadsheets_batch_update",
             "sheets_write_values",
             "sheets_insert_rows",
-            "slides_presentations_get",
-            "slides_presentations_pages_get",
+            "slides_get_presentation",
+            "slides_get_page",
             "slides_pages_get_thumbnail",
             "slides_presentations_batch_update"
           ],
@@ -1980,7 +1980,7 @@
             "drive_get_file": [
               "get_file_metadata"
             ],
-            "drive_permissions_list": [
+            "drive_list_permissions": [
               "get_file_permissions"
             ],
             "drive_read_text": [
@@ -1992,10 +1992,10 @@
             "drive_create_file": [
               "create_file"
             ],
-            "drive_files_copy": [
+            "drive_copy_file": [
               "copy_file"
             ],
-            "docs_documents_get": [
+            "docs_get_document": [
               "read_doc"
             ],
             "docs_documents_batch_update": [
@@ -2004,7 +2004,7 @@
             "sheets_get_values": [
               "get_values"
             ],
-            "sheets_spreadsheets_get": [
+            "sheets_get_spreadsheet": [
               "get_spreadsheet"
             ],
             "sheets_spreadsheets_batch_update": [
@@ -2017,10 +2017,10 @@
             "sheets_insert_rows": [
               "insert_dimension"
             ],
-            "slides_presentations_get": [
+            "slides_get_presentation": [
               "read_presentation"
             ],
-            "slides_presentations_pages_get": [
+            "slides_get_page": [
               "read_slide_page"
             ],
             "slides_pages_get_thumbnail": [
@@ -2034,13 +2034,13 @@
             "drive_search": "Takes Drive's own query syntax (q), not the dialect of Google's search_files (title, parentId, owner); the same searches can be written in either. Sends corpora=allDrives with 400 fallback to corpora=user.",
             "drive_read_text": "PDF and image text is not read: Drive has no public text-extraction call. Office and OpenDocument text is taken from the downloaded file, since Drive exports only Google files.",
             "drive_create_file": "Converts to a Google type only when google_type is given; Google's create_file converts by default.",
-            "drive_permissions_list": "Generated drive.permissions.list: raw Drive PermissionList JSON (fields, nextPageToken), not Google's hosted permissions[] summary.",
-            "drive_files_copy": "Generated drive.files.copy: raw Drive File shape with a nested body/requestBody (title, parents), not Google's flat title/parentId copy_file.",
-            "docs_documents_get": "Generated Docs documents.get: full raw Document JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) reads file-level Drive comment threads into a separate comments array, not the hosted in-response comments.",
-            "sheets_spreadsheets_get": "Generated Sheets spreadsheets.get: raw Spreadsheet JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output.",
+            "drive_list_permissions": "Curated wrapper over drive.permissions.list: returns compact flat permission rows (id, type, role, email, domain, expiration) instead of raw PermissionList JSON.",
+            "drive_copy_file": "Curated copy_file with flat name, parent_id, description, copy_comments and a read-only prepare preview.",
+            "docs_get_document": "Curated read_doc returning extracted tab/body text and supporting comments_included (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED, includeTabsContent=true, suggestionsViewMode=SUGGESTIONS_INLINE).",
+            "sheets_get_spreadsheet": "Curated get_spreadsheet returning compact sheet metadata, named ranges and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).",
             "sheets_write_values": "One tool for Google's update_values and update_formulas: value_input data (RAW) or formulas (USER_ENTERED), always given.",
-            "slides_presentations_get": "Generated Slides presentations.get: raw Presentation JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output.",
-            "slides_presentations_pages_get": "Generated Slides presentations.pages.get: raw Page JSON with optional fields; no hosted commentsIncluded switch. drive_read_text(include_comments) is a separate file-comment-threads route, not the same output.",
+            "slides_get_presentation": "Curated read_presentation returning per-slide text, speaker notes and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).",
+            "slides_get_page": "Curated read_slide_page returning single-page text, speaker notes and optional comments_included (commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).",
             "slides_pages_get_thumbnail": "The generated name is cut to fit the 64-character tool name budget."
           }
         }

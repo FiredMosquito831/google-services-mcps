@@ -16,7 +16,7 @@ import { z } from 'zod';
 import type { RuntimeConfig } from '../core/config.js';
 import { getAuthClient, googleScopes } from '../core/auth.js';
 import { defineTool, type PreparedAction, type ToolDef } from '../core/tools.js';
-import { base64Part, base64PartBytes, base64PartsNote, fitText } from '../core/result-shape.js';
+import { base64Part, base64PartBytes, base64PartsNote, fitItems, fitText } from '../core/result-shape.js';
 import { checkLocalFile, mimeTypeOf, protectedPaths } from './local-files.js';
 import { OFFICE_TYPES, officeText } from './office-text.js';
 
@@ -154,16 +154,73 @@ function validateUpdateArgs({ name, description, starred, parent_id, add_parent_
 }
 
 const SHEETS_READ_SCOPES = googleScopes('drive', 'drive.readonly', 'spreadsheets', 'spreadsheets.readonly');
+const DOCS_URL = 'https://docs.googleapis.com/v1/documents';
+const SLIDES_URL = 'https://slides.googleapis.com/v1/presentations';
 const EXPORT_CACHE_TTL_MS = 60_000;
 const EXPORT_CACHE_MAX_BYTES = 20 * 1024 * 1024;
+
+interface DocsParagraphElement {
+  textRun?: { content?: string };
+}
+
+interface DocsStructuralElement {
+  paragraph?: { paragraphStyle?: { namedStyleType?: string }; elements?: DocsParagraphElement[] };
+  table?: { tableRows?: Array<{ tableCells?: Array<{ content?: DocsStructuralElement[] }> }> };
+}
+
+function docsBodyText(content: DocsStructuralElement[] | undefined): string {
+  const lines: string[] = [];
+  for (const el of content ?? []) {
+    if (el.paragraph?.elements) {
+      const text = el.paragraph.elements.map((e) => e.textRun?.content ?? '').join('').replace(/\s+$/, '');
+      if (text) lines.push(text);
+    } else if (el.table?.tableRows) {
+      for (const row of el.table.tableRows) {
+        const cells = (row.tableCells ?? []).map((c) =>
+          (c.content ?? []).map((p) => (p.paragraph?.elements ?? []).map((e) => e.textRun?.content ?? '').join('').trim()).filter(Boolean).join(' '),
+        );
+        if (cells.some(Boolean)) lines.push(`| ${cells.join(' | ')} |`);
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+interface SlidesElement {
+  objectId?: string;
+  shape?: { shapeType?: string; text?: { textElements?: Array<{ textRun?: { content?: string } }> } };
+  table?: { tableRows?: Array<{ tableCells?: Array<{ text?: { textElements?: Array<{ textRun?: { content?: string } }> } }> }> };
+}
+
+function slideElementsText(elements: SlidesElement[] | undefined): string[] {
+  const out: string[] = [];
+  for (const el of elements ?? []) {
+    const shapeText = (el.shape?.text?.textElements ?? []).map((t) => t.textRun?.content ?? '').join('').trim();
+    if (shapeText) out.push(shapeText);
+    if (el.table?.tableRows) {
+      for (const row of el.table.tableRows) {
+        const rowText = (row.tableCells ?? []).map((c) => (c.text?.textElements ?? []).map((t) => t.textRun?.content ?? '').join('').trim()).filter(Boolean).join(' | ');
+        if (rowText) out.push(rowText);
+      }
+    }
+  }
+  return out;
+}
 
 export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
   const driveApi = async () => drive({ version: 'v3', auth: await authFor(cfg) });
   const exportCache = new Map<string, { data: Buffer; expiresAt: number }>();
-  const sheetsRequest = async <T>(opts: { url: string; method: 'GET' | 'PUT' | 'POST'; params?: Record<string, unknown>; data?: unknown }): Promise<T> => {
+  const googleRequest = async <T>(opts: { url: string; method: 'GET' | 'PUT' | 'POST'; params?: Record<string, unknown>; data?: unknown }): Promise<T> => {
     const auth = (await authFor(cfg)) as OAuth2Client;
-    return (await auth.request<T>(opts)).data;
+    const u = new URL(opts.url);
+    for (const [k, v] of Object.entries(opts.params ?? {})) {
+      if (v === undefined) continue;
+      if (Array.isArray(v)) for (const item of v) u.searchParams.append(k, String(item));
+      else u.searchParams.set(k, String(v));
+    }
+    return (await auth.request<T>({ url: u.toString(), method: opts.method, ...(opts.data !== undefined ? { data: opts.data } : {}) })).data;
   };
+  const sheetsRequest = googleRequest;
   // Room for the JSON around base64 data: the whole answer must fit the result limit, or it would be cut.
   const room = cfg.maxResultChars - 1000;
   // Bytes of one part, when drive_download reads a file in parts (offset).
@@ -914,6 +971,303 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           supportsAllDrives: true,
         });
         return { id: res.data.id, name: res.data.name, trashed: res.data.trashed };
+      },
+    }),
+
+    // ---- Drive Copy & Permissions + Docs/Sheets/Slides task-shaped parity ----
+    defineTool({
+      name: 'drive_list_permissions',
+      title: 'List Drive file permissions',
+      description:
+        "List who has access to a Drive file or shared folder (matches get_file_permissions in Google's Drive MCP server): compact permission rows with role, type, email or domain, and expiration time.",
+      kind: 'read',
+      scopes: googleScopes('drive', 'drive.file', 'drive.metadata', 'drive.metadata.readonly', 'drive.readonly'),
+      inputSchema: {
+        file_id: z.string().min(1).describe('Drive file or folder ID.'),
+        page_size: z.number().int().min(1).max(100).optional().describe('Permissions per page (1-100; default 50).'),
+        page_token: z.string().optional().describe('next_page_token from the previous call.'),
+      },
+      async handler({ file_id, page_size, page_token }) {
+        const api = await driveApi();
+        const res = await api.permissions.list({
+          fileId: file_id,
+          supportsAllDrives: true,
+          pageSize: page_size ?? 50,
+          pageToken: page_token,
+          fields: 'nextPageToken, permissions(id, type, role, emailAddress, domain, displayName, expirationTime, deleted)',
+        });
+        const permissions = (res.data.permissions ?? []).map((p) => ({
+          id: p.id,
+          type: p.type,
+          role: p.role,
+          ...(p.emailAddress ? { email: p.emailAddress } : {}),
+          ...(p.domain ? { domain: p.domain } : {}),
+          ...(p.displayName ? { display_name: p.displayName } : {}),
+          ...(p.expirationTime ? { expiration_time: p.expirationTime } : {}),
+          ...(p.deleted ? { deleted: true } : {}),
+        }));
+        return fitItems(
+          {
+            file_id,
+            permissions,
+            next_page_token: res.data.nextPageToken ?? undefined,
+          },
+          'permissions',
+          cfg.maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} permissions; lower page_size or use page_token.` }),
+        );
+      },
+    }),
+    defineTool({
+      name: 'drive_copy_file',
+      title: 'Copy a Drive file',
+      description:
+        "Make a copy of a Drive file with flat arguments (matches copy_file in Google's Drive MCP server): name, optional destination folder parent_id, description, and copy_comments. Reads the source file name for the approval preview.",
+      kind: 'write',
+      scopes: googleScopes('drive', 'drive.file'),
+      inputSchema: {
+        file_id: z.string().min(1).describe('Source Drive file ID to copy.'),
+        name: z.string().min(1).optional().describe('Name of the copied file (omit to let Drive name it "Copy of ...").'),
+        parent_id: z.string().min(1).optional().describe('Destination folder ID (defaults to source folder or My Drive).'),
+        description: z.string().optional().describe('Optional description on the copy.'),
+        copy_comments: z.boolean().optional().describe('Also copy open/resolved comments onto Google Docs/Sheets/Slides if supported.'),
+      },
+      async prepare({ file_id, name, parent_id }) {
+        const api = await driveApi();
+        const src = await api.files.get({ fileId: file_id, fields: 'id, name, mimeType', supportsAllDrives: true });
+        let destination: string | undefined;
+        if (parent_id) {
+          try {
+            const p = await api.files.get({ fileId: parent_id, fields: 'id, name', supportsAllDrives: true });
+            destination = p.data.name ?? parent_id;
+          } catch {
+            destination = parent_id;
+          }
+        }
+        return {
+          preview: {
+            source_file_id: file_id,
+            source_name: src.data.name,
+            source_type: src.data.mimeType,
+            ...(name ? { copy_name: name } : {}),
+            ...(destination ? { destination_folder: destination } : {}),
+          },
+        };
+      },
+      async handler({ file_id, name, parent_id, description, copy_comments }) {
+        const api = await driveApi();
+        const res = await api.files.copy({
+          fileId: file_id,
+          supportsAllDrives: true,
+          ...(copy_comments !== undefined ? { copyComments: copy_comments } : {}),
+          requestBody: {
+            ...(name ? { name } : {}),
+            ...(parent_id ? { parents: [parent_id] } : {}),
+            ...(description !== undefined ? { description } : {}),
+          },
+          fields: 'id, name, mimeType, parents, webViewLink',
+        });
+        return {
+          id: res.data.id,
+          name: res.data.name,
+          mime_type: res.data.mimeType,
+          parents: res.data.parents ?? [],
+          web_view_link: res.data.webViewLink,
+        };
+      },
+    }),
+    defineTool({
+      name: 'docs_get_document',
+      title: 'Read a Google Doc',
+      description:
+        "Read a Google Doc's structure, extracted text, tabs and optionally its comments (matches read_doc in Google's Docs MCP server). Pass comments_included: true to include document comments (automatically sets includeTabsContent and suggestionsViewMode=SUGGESTIONS_INLINE as Google Docs requires).",
+      kind: 'read',
+      scopes: googleScopes('drive', 'drive.file', 'drive.readonly', 'documents', 'documents.readonly'),
+      inputSchema: {
+        document_id: z.string().min(1).describe('Google Doc ID (from the Docs URL).'),
+        include_tabs_content: z.boolean().optional().describe('Include all document tabs cleanly (enabled automatically with comments_included).'),
+        comments_included: z.boolean().optional().describe('Include comments returned by the Docs API (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).'),
+        include_raw: z.boolean().optional().describe('Return raw Docs JSON as `raw` instead of only extracted text/tabs.'),
+      },
+      async handler({ document_id, include_tabs_content, comments_included, include_raw }) {
+        const params: Record<string, unknown> = comments_included
+          ? { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED', includeTabsContent: true, suggestionsViewMode: 'SUGGESTIONS_INLINE' }
+          : include_tabs_content
+            ? { includeTabsContent: true }
+            : {};
+        const doc = await googleRequest<{
+          documentId?: string;
+          title?: string;
+          revisionId?: string;
+          body?: { content?: DocsStructuralElement[] };
+          tabs?: Array<{ tabProperties?: { tabId?: string; title?: string }; documentTab?: { body?: { content?: DocsStructuralElement[] } } }>;
+          comments?: unknown;
+          commentsViewMode?: string;
+        }>({ url: `${DOCS_URL}/${encodeURIComponent(document_id)}`, method: 'GET', params });
+        if (include_raw) return doc;
+        const tabs = doc.tabs?.length
+          ? doc.tabs.map((t) => ({
+              tab_id: t.tabProperties?.tabId,
+              title: t.tabProperties?.title,
+              text: fitText(docsBodyText(t.documentTab?.body?.content), room, room),
+            }))
+          : undefined;
+        return {
+          document_id: doc.documentId ?? document_id,
+          title: doc.title,
+          revision_id: doc.revisionId,
+          ...(tabs ? { tabs } : { text: fitText(docsBodyText(doc.body?.content), room, room) }),
+          ...(doc.commentsViewMode ? { comments_view_mode: doc.commentsViewMode } : {}),
+          ...(doc.comments !== undefined ? { comments: doc.comments } : {}),
+        };
+      },
+    }),
+    defineTool({
+      name: 'sheets_get_spreadsheet',
+      title: 'Read spreadsheet metadata',
+      description:
+        "Read a Google Spreadsheet's title, locale, time zone, sheet names/IDs/dimensions, named ranges and optionally comments (matches get_spreadsheet in Google's Sheets MCP server).",
+      kind: 'read',
+      scopes: googleScopes('drive', 'drive.file', 'drive.readonly', 'spreadsheets', 'spreadsheets.readonly'),
+      inputSchema: {
+        spreadsheet_id: spreadsheetId,
+        ranges: z.array(z.string()).optional().describe('Optional A1 ranges to restrict returned sheet grid data.'),
+        include_grid_data: z.boolean().optional().describe('Include cell grid data (default false; use sheets_get_values for specific ranges).'),
+        comments_included: z.boolean().optional().describe('Include spreadsheet comments (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).'),
+      },
+      async handler({ spreadsheet_id, ranges, include_grid_data, comments_included }) {
+        const res = await googleRequest<{
+          spreadsheetId?: string;
+          spreadsheetUrl?: string;
+          properties?: { title?: string; locale?: string; timeZone?: string };
+          sheets?: Array<{
+            properties?: { sheetId?: number; title?: string; index?: number; sheetType?: string; hidden?: boolean; gridProperties?: { rowCount?: number; columnCount?: number } };
+            data?: unknown[];
+          }>;
+          namedRanges?: Array<{ namedRangeId?: string; name?: string; range?: unknown }>;
+          commentsViewMode?: string;
+          comments?: unknown;
+        }>({
+          url: `${SHEETS}/${encodeURIComponent(spreadsheet_id)}`,
+          method: 'GET',
+          params: {
+            ...(ranges?.length ? { ranges } : {}),
+            ...(include_grid_data ? { includeGridData: true } : {}),
+            ...(comments_included ? { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } : {}),
+          },
+        });
+        return {
+          spreadsheet_id: res.spreadsheetId ?? spreadsheet_id,
+          title: res.properties?.title,
+          locale: res.properties?.locale,
+          time_zone: res.properties?.timeZone,
+          spreadsheet_url: res.spreadsheetUrl,
+          sheets: (res.sheets ?? []).map((s) => ({
+            sheet_id: s.properties?.sheetId,
+            title: s.properties?.title,
+            index: s.properties?.index,
+            sheet_type: s.properties?.sheetType,
+            hidden: s.properties?.hidden ?? false,
+            row_count: s.properties?.gridProperties?.rowCount,
+            column_count: s.properties?.gridProperties?.columnCount,
+            ...(include_grid_data && s.data ? { data: s.data } : {}),
+          })),
+          ...(res.namedRanges?.length ? { named_ranges: res.namedRanges } : {}),
+          ...(res.commentsViewMode ? { comments_view_mode: res.commentsViewMode } : {}),
+          ...(res.comments !== undefined ? { comments: res.comments } : {}),
+        };
+      },
+    }),
+    defineTool({
+      name: 'slides_get_presentation',
+      title: 'Read a Google Slides presentation',
+      description:
+        "Read a presentation's title, slide IDs, extracted slide text, speaker notes and optionally comments (matches read_presentation in Google's Slides MCP server).",
+      kind: 'read',
+      scopes: googleScopes('drive', 'drive.file', 'drive.readonly', 'presentations', 'presentations.readonly'),
+      inputSchema: {
+        presentation_id: z.string().min(1).describe('Google Slides presentation ID.'),
+        comments_included: z.boolean().optional().describe('Include presentation comments (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).'),
+      },
+      async handler({ presentation_id, comments_included }) {
+        const res = await googleRequest<{
+          presentationId?: string;
+          title?: string;
+          revisionId?: string;
+          locale?: string;
+          slides?: Array<{
+            objectId?: string;
+            pageElements?: SlidesElement[];
+            slideProperties?: { notesPage?: { pageElements?: SlidesElement[] } };
+          }>;
+          commentsViewMode?: string;
+          comments?: unknown;
+        }>({
+          url: `${SLIDES_URL}/${encodeURIComponent(presentation_id)}`,
+          method: 'GET',
+          params: comments_included ? { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } : {},
+        });
+        const slides = (res.slides ?? []).map((s, idx) => ({
+          index: idx + 1,
+          object_id: s.objectId,
+          text: slideElementsText(s.pageElements),
+          notes: slideElementsText(s.slideProperties?.notesPage?.pageElements),
+        }));
+        return fitItems(
+          {
+            presentation_id: res.presentationId ?? presentation_id,
+            title: res.title,
+            locale: res.locale,
+            revision_id: res.revisionId,
+            slide_count: slides.length,
+            slides,
+            ...(res.commentsViewMode ? { comments_view_mode: res.commentsViewMode } : {}),
+            ...(res.comments !== undefined ? { comments: res.comments } : {}),
+          },
+          'slides',
+          cfg.maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} slides; use slides_get_page with a specific object_id for full slide details.` }),
+        );
+      },
+    }),
+    defineTool({
+      name: 'slides_get_page',
+      title: 'Read one slide or page',
+      description:
+        "Read one Google Slides page by object ID, extracting shapes/tables text, speaker notes and optionally comments (matches read_slide_page in Google's Slides MCP server).",
+      kind: 'read',
+      scopes: googleScopes('drive', 'drive.file', 'drive.readonly', 'presentations', 'presentations.readonly'),
+      inputSchema: {
+        presentation_id: z.string().min(1).describe('Google Slides presentation ID.'),
+        page_object_id: z.string().min(1).describe('Slide or page objectId (from slides_get_presentation).'),
+        comments_included: z.boolean().optional().describe('Include comments on this page (sets commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED).'),
+      },
+      async handler({ presentation_id, page_object_id, comments_included }) {
+        const res = await googleRequest<{
+          objectId?: string;
+          pageType?: string;
+          revisionId?: string;
+          pageElements?: SlidesElement[];
+          slideProperties?: { notesPage?: { pageElements?: SlidesElement[] } };
+          commentsViewMode?: string;
+          comments?: unknown;
+          commentAnchors?: unknown;
+        }>({
+          url: `${SLIDES_URL}/${encodeURIComponent(presentation_id)}/pages/${encodeURIComponent(page_object_id)}`,
+          method: 'GET',
+          params: comments_included ? { commentsViewMode: 'COMMENTS_VIEW_MODE_INCLUDED' } : {},
+        });
+        return {
+          presentation_id,
+          object_id: res.objectId ?? page_object_id,
+          page_type: res.pageType,
+          revision_id: res.revisionId,
+          text: slideElementsText(res.pageElements),
+          notes: slideElementsText(res.slideProperties?.notesPage?.pageElements),
+          ...(res.commentsViewMode ? { comments_view_mode: res.commentsViewMode } : {}),
+          ...(res.comments !== undefined ? { comments: res.comments } : {}),
+          ...(res.commentAnchors !== undefined ? { comment_anchors: res.commentAnchors } : {}),
+        };
       },
     }),
   ];
