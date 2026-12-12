@@ -2,6 +2,15 @@
 
 All notable changes to the npm package `google-services-mcps`. Each release has a matching GitHub release (`vX.Y.Z`), whose notes are the entry below. Versions 0.1.0 to 0.1.2 are listed on the GitHub releases page.
 
+## 2.19.0 - 2026-12-12
+
+### Added: Full MCP resources, workflow prompts, live probe runner, and curated E2E upgrades across MCPs
+- **Universal MCP Resources & Prompts + Live E2E Probe Script (`core`):** Mounted `resource://<server>/guide`, `resource://<server>/tools-index`, `<server>_quickstart`, and `SKILL.md`-derived workflow MCP prompts on all 23 servers (`src/core/server-guides.ts`, `src/core/tools.ts`, `scripts/bundle.mjs`), and added opt-in read-only `scripts/verify-live.mjs` for live Google API checks.
+- **`gdrive` Task Parity (`drive_copy_file`, `drive_list_permissions`, `docs_get_document`, `sheets_get_spreadsheet`, `slides_get_presentation`, `slides_get_page`):** Replaced the 6 raw generated tools in `toolset: google` with task-shaped wrappers returning extracted text/metadata and supporting native `comments_included` (`commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED`, with required Docs tabs/inline suggestions flags), plus flat `prepare`-previewed file copy and compact permission summaries.
+- **`gcloud` Curated Infrastructure Reads:** Added 8 read wrappers (`cloudrun_services_list`, `cloudrun_service_get`, `compute_instances_list`, `compute_instance_get`, `sql_instances_list`, `sql_instance_get`, `gke_clusters_list`, `gke_cluster_get`) to `src/servers/cloud-ops.ts` and `toolset: google` (bringing `google` to 74 configured / 81 registered tools, well within Antigravity's limit).
+- **`gyoutube` & `gtasks` Curated Modules:** Added `src/servers/gyoutube.ts` (`youtube_search_videos`, `youtube_get_video`, `youtube_upload_video` destructive multipart upload with SHA-256 preview and `checkLocalFile` path guard, and `youtube_set_thumbnail`) and `src/servers/gtasks.ts` (`tasks_list_all`, `tasks_complete` with title `prepare` preview, and `keep_list_notes` scoped via `keep.notes.list` optional part).
+- **`gcontacts`, `gcalendar` & `gads` Parity:** Added `contacts_search_other` and `contacts_list_groups` to `gcontacts`; added `guests_can_modify`, `guests_can_invite_others`, and `guests_can_see_other_guests` to `calendar_create_event` / `calendar_update_event` / `calendar_get_event` (`Q046`); and added task-shaped `ads_create_label` & `ads_create_text_asset` (defaulting `validate_only: true`, supporting `login_customer_id`) to `gads`.
+
 ## 2.18.0 - 2026-11-20
 
 ### Added & Fixed across the 23 MCP servers and core runtime
