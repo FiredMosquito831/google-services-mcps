@@ -1,7 +1,7 @@
 // ND03 test-only ESM customization hook. It redirects the compiled auth module's import of
 // ./secret-files.js to this module's wrapper, which pauses the access-token-only child after the
 // production fingerprint guard has passed and immediately before writeSecretText acquires its lock/writes.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 const WRAPPER_QUERY = 'nd03-wrapper=1';
 const REAL_QUERY = 'nd03-real-secret-files=1';
@@ -52,7 +52,9 @@ export function writeSecretText(cfg, file, text, env = process.env, ...rest) {
     preWriteRefreshToken,
     note: 'the listener has already read and passed its guard; the merged object has not been written',
   });
-  writeFileSync(pauseFile, JSON.stringify({ phase: 'after-fingerprint-guard-before-write', pid: process.pid, preWriteRefreshToken }));
+  const pauseTmp = `${pauseFile}.${process.pid}.tmp`;
+  writeFileSync(pauseTmp, JSON.stringify({ phase: 'after-fingerprint-guard-before-write', pid: process.pid, preWriteRefreshToken }));
+  renameSync(pauseTmp, pauseFile);
   const timeoutMs = Number(env.GSM_TEST_HOOK_TIMEOUT_MS ?? 20000);
   const deadline = Date.now() + timeoutMs;
   while (!existsSync(releaseFile)) {

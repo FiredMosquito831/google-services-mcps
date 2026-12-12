@@ -141,8 +141,14 @@ async function runRound(scenario, hook = false) {
     mark('start barrier released to both children');
 
     if (scenario === 'S3') {
-      const paused = await waitFor(() => existsSync(ctx.markers.pause)
-        ? JSON.parse(readFileSync(ctx.markers.pause, 'utf8')) : null, 'A paused after the fingerprint guard, before writeSecretText');
+      const paused = await waitFor(() => {
+        if (!existsSync(ctx.markers.pause)) return null;
+        try {
+          return JSON.parse(readFileSync(ctx.markers.pause, 'utf8'));
+        } catch {
+          return null;
+        }
+      }, 'A paused after the fingerprint guard, before writeSecretText');
       assert.equal(paused.phase, 'after-fingerprint-guard-before-write');
       assert.equal(paused.preWriteRefreshToken, INITIAL_REFRESH, 'A paused against the pre-rotation file');
       mark('A paused after guard, immediately before writeSecretText');
