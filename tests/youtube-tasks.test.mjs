@@ -109,5 +109,5 @@ test('gtasks: tasks_list_all, tasks_complete prepare preview, and keep_list_note
   respond = () => ({ notes: [{ name: 'notes/n1', title: 'Packing', body: { list: { listItems: [{ text: { text: 'Passport' }, checked: true }] } } }] });
   const notes = await taskTools.get('keep_list_notes').handler({}, ctx);
   assert.deepEqual(notes.notes[0].list_items, [{ text: 'Passport', checked: true }]);
-  assert.equal(taskTools.get('keep_list_notes').methodId, 'keep.notes.list');
+  assert.equal(taskTools.get('keep_list_notes').api, 'keep');
 });

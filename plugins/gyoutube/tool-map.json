@@ -574,7 +574,6 @@
       "https://www.googleapis.com/auth/youtube.force-ssl",
       "https://www.googleapis.com/auth/youtubepartner"
     ],
-    "methodId": "youtube.videos.list",
     "title": "Get YouTube video details and stats"
   },
   {
@@ -970,7 +969,6 @@
       "https://www.googleapis.com/auth/youtube.force-ssl",
       "https://www.googleapis.com/auth/youtubepartner"
     ],
-    "methodId": "youtube.search.list",
     "title": "Search YouTube videos"
   },
   {
@@ -991,7 +989,6 @@
       "https://www.googleapis.com/auth/youtube.force-ssl",
       "https://www.googleapis.com/auth/youtubepartner"
     ],
-    "methodId": "youtube.thumbnails.set",
     "title": "Set YouTube video custom thumbnail"
   },
   {
@@ -1085,7 +1082,6 @@
       "https://www.googleapis.com/auth/youtube.force-ssl",
       "https://www.googleapis.com/auth/youtubepartner"
     ],
-    "methodId": "youtube.videos.insert",
     "title": "Upload a video to YouTube"
   },
   {

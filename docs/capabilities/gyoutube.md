@@ -4,11 +4,11 @@ YouTube Data, YouTube Analytics and YouTube Reporting APIs, plus Blogger.
 
 - Plugin: `gyoutube`, MCP server: `gyoutube`, login: Desktop OAuth client, then `login business`
 - Install: `claude plugin install gyoutube@google-services-mcps`
-- Tools: 136 total. Curated 7, per-method 128, gateway 0. Read 61, write 52, destructive 23, dynamic 0.
+- Tools: 136 total. Curated 11, per-method 124, gateway 0. Read 61, write 52, destructive 23, dynamic 0.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 136, google 17, curated 136 (all) tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 136, google 17, curated 11 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -33,7 +33,7 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `youtube_videos_update` | (none) | Changes a video's title, description, tags, category or privacy. Destructive since 1.26.3, so it asks twice: the change is public, and Google deletes a value the request leaves out, so send the whole part. |
 | `youtube_comments_insert` | (none) | Posts a reply to a comment (parentId); a new top-level comment is commentThreads.insert, in the all toolset. A write, so it asks first; the reply is public. |
 
-## Curated tools (7)
+## Curated tools (11)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -44,8 +44,12 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `auth_setup_client` | write | Save the Google OAuth client | (none) |
 | `auth_status` | read | Sign-in status | (none) |
 | `health` | read | Server health | (none) |
+| `youtube_get_video` | read | Get YouTube video details and stats | youtube.readonly, youtube, +2 more |
+| `youtube_search_videos` | read | Search YouTube videos | youtube.readonly, youtube, +2 more |
+| `youtube_set_thumbnail` | write | Set YouTube video custom thumbnail | youtube.upload, youtube, +2 more |
+| `youtube_upload_video` | destructive | Upload a video to YouTube | youtube.upload, youtube, +2 more |
 
-## Per-method tools (128)
+## Per-method tools (124)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -101,7 +105,6 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `youtube_comments_list` | read | youtube.comments.list | youtube.force-ssl |
 | `youtube_comments_mark_as_spam` | write | youtube.comments.markAsSpam | youtube.force-ssl |
 | `youtube_comments_update` | write | youtube.comments.update | youtube.force-ssl |
-| `youtube_get_video` | read | youtube.videos.list | youtube.readonly, youtube, +2 more |
 | `youtube_i18n_languages_list` | read | youtube.i18nLanguages.list | youtube, youtube.force-ssl, +2 more |
 | `youtube_i18n_regions_list` | read | youtube.i18nRegions.list | youtube, youtube.force-ssl, +2 more |
 | `youtube_insert_cuepoint` | write | youtube.liveBroadcasts.insertCuepoint | youtube, youtube.force-ssl, +1 more |
@@ -138,9 +141,7 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `youtube_playlists_update` | write | youtube.playlists.update | youtube, youtube.force-ssl, +1 more |
 | `youtube_reasons_list` | read | youtube.videoAbuseReportReasons.list | youtube, youtube.force-ssl, +1 more |
 | `youtube_search_list` | read | youtube.search.list | youtube, youtube.force-ssl, +2 more |
-| `youtube_search_videos` | read | youtube.search.list | youtube.readonly, youtube, +2 more |
 | `youtube_set_moderation_status` | write | youtube.comments.setModerationStatus | youtube.force-ssl |
-| `youtube_set_thumbnail` | write | youtube.thumbnails.set | youtube.upload, youtube, +2 more |
 | `youtube_subscriptions_delete` | destructive | youtube.subscriptions.delete | youtube, youtube.force-ssl, +1 more |
 | `youtube_subscriptions_insert` | write | youtube.subscriptions.insert | youtube, youtube.force-ssl, +1 more |
 | `youtube_subscriptions_list` | read | youtube.subscriptions.list | youtube, youtube.force-ssl, +2 more |
@@ -150,7 +151,6 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `youtube_third_party_links_insert` | write | youtube.thirdPartyLinks.insert | (none) |
 | `youtube_third_party_links_list` | read | youtube.thirdPartyLinks.list | (none) |
 | `youtube_third_party_links_update` | write | youtube.thirdPartyLinks.update | (none) |
-| `youtube_upload_video` | destructive | youtube.videos.insert | youtube.upload, youtube, +2 more |
 | `youtube_video_categories_list` | read | youtube.videoCategories.list | youtube, youtube.force-ssl, +2 more |
 | `youtube_video_trainability_get` | read | youtube.videoTrainability.get | youtube, youtube.force-ssl, +2 more |
 | `youtube_videos_batch_get_stats` | read | youtube.videos.batchGetStats | youtube, youtube.force-ssl, +2 more |

@@ -155,8 +155,10 @@ export interface ToolDef<A extends ZodRawShape = ZodRawShape> {
    * with no scope requirement leaves this undefined, and is always registered.
    */
   scopes?: string[];
-  /** The API method id, when the tool runs one method. Used by the policy rules and the tool map. */
+  /** The API method id, when the tool runs one generated method. Used by policy rules and tool-map validation. */
   methodId?: string;
+  /** Optional API name (e.g. 'keep') for scopePolicy attribution on curated tools that have no generated methodId. */
+  api?: string;
   /**
    * Runs the action. Throw to report an error to the model. `prepared` is the result of prepare, when the tool has one
    * and runServer ran it; a handler called without it works the action out itself.
@@ -538,7 +540,7 @@ export async function runServer(opts: {
       tool: tool.name,
       kind: tool.kind,
       scopes: [...(tool.scopes ?? [])],
-      ...policyFields(policy, apiOfMethod(tool.methodId)),
+      ...policyFields(policy, apiOfMethod(tool.methodId) ?? tool.api),
       ...prefer,
     }));
   };

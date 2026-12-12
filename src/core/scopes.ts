@@ -605,7 +605,7 @@ export async function requirementsForSpecs(
         tool: `${spec.name}/${tool.name}`,
         kind: tool.kind,
         scopes: [...(tool.scopes ?? [])],
-        ...policyFields(policy, apiOfMethod(tool.methodId)),
+        ...policyFields(policy, apiOfMethod(tool.methodId) ?? tool.api),
         ...prefer,
       });
     }

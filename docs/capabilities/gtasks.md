@@ -4,11 +4,11 @@ Google Tasks task lists and tasks, plus Google Keep notes.
 
 - Plugin: `gtasks`, MCP server: `gtasks`, login: Desktop OAuth client, then `login workspace-user`
 - Install: `claude plugin install gtasks@google-services-mcps`
-- Tools: 32 total. Curated 7, per-method 24, gateway 0. Read 13, write 13, destructive 6, dynamic 0.
+- Tools: 32 total. Curated 10, per-method 21, gateway 0. Read 13, write 13, destructive 6, dynamic 0.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 32, google 17, curated 32 (all) tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 32, google 17, curated 10 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -33,7 +33,7 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `keep_notes_list` | (none) | Google Keep notes, read only here (filter by trashed or create and update time). Google documents the Keep API for Google Workspace; whether a personal account can use it is not verified. |
 | `keep_notes_get` | (none) | One Keep note with its text or list items. |
 
-## Curated tools (7)
+## Curated tools (10)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -44,12 +44,14 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `auth_setup_client` | write | Save the Google OAuth client | (none) |
 | `auth_status` | read | Sign-in status | (none) |
 | `health` | read | Server health | (none) |
+| `keep_list_notes` | read | List Google Keep notes cleanly | keep, keep.readonly |
+| `tasks_complete` | write | Complete or reopen a Google Task | tasks |
+| `tasks_list_all` | read | List Google Task lists and tasks | tasks, tasks.readonly |
 
-## Per-method tools (24)
+## Per-method tools (21)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
-| `keep_list_notes` | read | keep.notes.list | keep, keep.readonly |
 | `keep_media_download` | read | keep.media.download | keep, keep.readonly |
 | `keep_notes_create` | write | keep.notes.create | keep |
 | `keep_notes_delete` | destructive | keep.notes.delete | keep |
@@ -57,8 +59,6 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `keep_notes_list` | read | keep.notes.list | keep, keep.readonly |
 | `keep_notes_permissions_batch_create` | destructive | keep.notes.permissions.batchCreate | keep |
 | `keep_notes_permissions_batch_delete` | destructive | keep.notes.permissions.batchDelete | keep |
-| `tasks_complete` | write | tasks.tasks.patch | tasks |
-| `tasks_list_all` | read | tasks.tasks.list | tasks, tasks.readonly |
 | `tasks_tasklists_delete` | destructive | tasks.tasklists.delete | tasks |
 | `tasks_tasklists_get` | read | tasks.tasklists.get | tasks, tasks.readonly |
 | `tasks_tasklists_insert` | write | tasks.tasklists.insert | tasks |

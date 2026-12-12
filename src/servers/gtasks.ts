@@ -3,7 +3,7 @@
  *
  *   tasks_list_all   read   Tasks v1 tasklists.list (+ tasks.list per list or single list) concisely formatted.
  *   tasks_complete   write  Tasks v1 tasks.patch marking a task completed/needsAction, reading task title in prepare.
- *   keep_list_notes  read   Keep v1 notes.list (optional part "keep": methodId keep.notes.list scopes it cleanly).
+ *   keep_list_notes  read   Keep v1 notes.list (optional part "keep": `api: 'keep'` attributes its scope cleanly).
  *
  * Auth: OAuth user token from `gsm login workspace-user`.
  */
@@ -69,7 +69,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'List Google Tasks concisely: give tasklist_id to read one list (e.g. "@default"), or omit it to list all task lists and optionally fetch their open tasks in one summary.',
       kind: 'read',
-      methodId: 'tasks.tasks.list',
       scopes: TASKS_READ_SCOPES,
       inputSchema: {
         tasklist_id: z.string().min(1).optional().describe('Specific task list ID (or "@default"). Omit to fetch all task lists.'),
@@ -131,7 +130,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'Mark a Google Task completed (default) or reopen it as needsAction in one call. Reads the task title before asking for approval.',
       kind: 'write',
-      methodId: 'tasks.tasks.patch',
       scopes: TASKS_WRITE_SCOPES,
       inputSchema: {
         task_id: z.string().min(1).describe('Task ID to update.'),
@@ -170,7 +168,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'List Google Keep notes (optional Keep part `--with keep`): returns compact note titles, plain body text or checklist items, trashed flag, and attachment counts.',
       kind: 'read',
-      methodId: 'keep.notes.list',
+      api: 'keep',
       scopes: KEEP_READ_SCOPES,
       inputSchema: {
         filter: z.string().min(1).optional().describe('Keep filter expression (e.g. "trashed=false").'),

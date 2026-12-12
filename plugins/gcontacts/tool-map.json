@@ -95,7 +95,6 @@
       "https://www.googleapis.com/auth/contacts",
       "https://www.googleapis.com/auth/contacts.readonly"
     ],
-    "methodId": "people.contactGroups.list",
     "title": "List Google Contact groups"
   },
   {
@@ -121,7 +120,6 @@
     "scopes": [
       "https://www.googleapis.com/auth/contacts.other.readonly"
     ],
-    "methodId": "people.otherContacts.search",
     "title": "Search Google Other Contacts"
   },
   {

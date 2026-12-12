@@ -245,7 +245,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       title: 'Search Google Other Contacts',
       description: `Search people in "Other contacts" (people you emailed or interacted with who are not saved to your main Contacts) via otherContacts.search with warm-up cache refresh. Uses contacts.other.readonly. ${CAUTION}`,
       kind: 'read',
-      methodId: 'people.otherContacts.search',
       scopes: googleScopes('contacts.other.readonly'),
       inputSchema: {
         query: z.string().min(1).describe('Name or email prefix to match in Other contacts.'),
@@ -272,7 +271,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'List Google Contact groups (labels/groups with member count and group type) cleanly via people.contactGroups.list.',
       kind: 'read',
-      methodId: 'people.contactGroups.list',
       scopes: googleScopes('contacts', 'contacts.readonly'),
       inputSchema: {
         page_size: z.number().int().min(1).max(1000).optional().describe('Groups per page (1-1000; default 100).'),

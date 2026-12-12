@@ -149,7 +149,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'Search YouTube videos, channels or playlists concisely via search.list: returns clean IDs, titles, channel titles, published dates and URLs without raw thumbnail bloat. Note: YouTube search.list uses its separate 100-calls/day bucket.',
       kind: 'read',
-      methodId: 'youtube.search.list',
       scopes: YT_READ_SCOPES,
       inputSchema: {
         query: z.string().min(1).describe('Search query terms.'),
@@ -214,7 +213,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'Read one or more YouTube videos (up to 50 video IDs) with snippet metadata, duration, privacyStatus, tags and view/like/comment counts in one compact response.',
       kind: 'read',
-      methodId: 'youtube.videos.list',
       scopes: YT_READ_SCOPES,
       inputSchema: {
         video_ids: z.array(z.string().min(1)).min(1).max(50).describe('YouTube video IDs (up to 50).'),
@@ -259,7 +257,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'Upload a local video file to your YouTube channel via videos.insert (multipart upload). Validates the path against protected sign-in directories and computes SHA-256 and byte size before asking for confirmation (asks twice; defaults privacy_status to private).',
       kind: 'destructive',
-      methodId: 'youtube.videos.insert',
       scopes: YT_UPLOAD_SCOPES,
       inputSchema: {
         video_path: z.string().min(1).describe('Full local path to the video file. Files inside the token folder are refused.'),
@@ -300,7 +297,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         'Upload a local PNG or JPEG image (max 2 MB) as the custom thumbnail for a YouTube video (thumbnails.set). Validates path safety and SHA-256 before asking approval.',
       kind: 'write',
-      methodId: 'youtube.thumbnails.set',
       scopes: YT_UPLOAD_SCOPES,
       inputSchema: {
         video_id: z.string().min(1).describe('YouTube video ID.'),
