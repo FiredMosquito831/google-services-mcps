@@ -260,13 +260,22 @@ test('Q015: built gads server mounts all four read-only MCP reference resources 
   try {
     const listed = await client.listResources();
     const uris = listed.resources.map((r) => r.uri).sort();
-    assert.deepEqual(uris, [
+    for (const expected of [
+      'resource://discovery-document',
+      'resource://gads/guide',
+      'resource://gads/tools-index',
+      'resource://metrics',
+      'resource://release-notes',
+      'resource://segments',
+    ]) {
+      assert.ok(uris.includes(expected), `missing ${expected} in ${uris.join(', ')}`);
+    }
+    for (const uri of [
       'resource://discovery-document',
       'resource://metrics',
       'resource://release-notes',
       'resource://segments',
-    ]);
-    for (const uri of uris) {
+    ]) {
       const read = await client.readResource({ uri });
       assert.equal(read.contents.length, 1, uri);
       assert.equal(read.contents[0].mimeType, 'application/json', uri);

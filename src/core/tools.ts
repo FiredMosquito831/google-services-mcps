@@ -45,6 +45,7 @@ import { pageSizeArgOf, shapeResult, type ShapeOptions } from './result-shape.js
 import { serverInstructions } from './instructions.js';
 import { decide, loadPolicyFile, riskFromKind, type Policy } from './policy.js';
 import { customerIdOf } from './ads.js';
+import { guidePrompts, guideResources } from './server-guides.js';
 
 /**
  * The arguments shown in a static write approval. A generated Ads tool that takes a per-call manager shows its
@@ -64,6 +65,15 @@ export interface ResourceDef {
   description: string;
   mimeType: string;
   read: () => Promise<string> | string;
+}
+
+/** An MCP workflow prompt mounted by a server regardless of login or toolset. */
+export interface PromptDef {
+  name: string;
+  title: string;
+  description: string;
+  argsSchema?: Record<string, z.ZodType<string | undefined>>;
+  messages: (args: Record<string, string | undefined>) => Promise<string> | string;
 }
 
 /**
@@ -475,6 +485,7 @@ export async function runServer(opts: {
   version: string;
   buildTools: (cfg: RuntimeConfig) => Promise<ToolDef[]> | ToolDef[];
   buildResources?: (cfg: RuntimeConfig) => Promise<readonly ResourceDef[]> | readonly ResourceDef[];
+  buildPrompts?: (cfg: RuntimeConfig) => Promise<readonly PromptDef[]> | readonly PromptDef[];
 }): Promise<void> {
   // The messages of this server name the command that signs in: the plugin's own bin/gsm.mjs, by its full path.
   setInvocation(invocationFor(import.meta.url, process.cwd()));
@@ -557,16 +568,42 @@ export async function runServer(opts: {
     readonlyCoversNothing: signsInWithOAuth && adcNotesFor('readonly', []).length > 0,
   });
   const server = new McpServer({ name: opts.name, version: opts.version }, { instructions });
-  if (opts.buildResources) {
-    const resources = await opts.buildResources(cfg);
-    for (const r of resources) {
-      server.registerResource(
-        r.name,
-        r.uri,
-        { title: r.title, description: r.description, mimeType: r.mimeType },
-        async (uri) => ({ contents: [{ uri: uri.href, mimeType: r.mimeType, text: await r.read() }] }),
-      );
-    }
+  const description = productDescriptionOf(opts.name) ?? '';
+  const allResources: ResourceDef[] = [
+    ...(opts.buildResources ? await opts.buildResources(cfg) : []),
+    ...guideResources({ server: opts.name, description, moduleUrl: import.meta.url, defined, selection }),
+  ];
+  const seenUris = new Set<string>();
+  for (const r of allResources) {
+    if (seenUris.has(r.uri)) continue;
+    seenUris.add(r.uri);
+    server.registerResource(
+      r.name,
+      r.uri,
+      { title: r.title, description: r.description, mimeType: r.mimeType },
+      async (uri) => ({ contents: [{ uri: uri.href, mimeType: r.mimeType, text: await r.read() }] }),
+    );
+  }
+  const allPrompts: PromptDef[] = [
+    ...(opts.buildPrompts ? await opts.buildPrompts(cfg) : []),
+    ...guidePrompts({ server: opts.name, description, moduleUrl: import.meta.url, defined }),
+  ];
+  const seenPrompts = new Set<string>();
+  for (const p of allPrompts) {
+    if (seenPrompts.has(p.name)) continue;
+    seenPrompts.add(p.name);
+    server.registerPrompt(
+      p.name,
+      {
+        title: p.title,
+        description: p.description,
+        ...(p.argsSchema ? { argsSchema: p.argsSchema } : {}),
+      },
+      async (args: Record<string, string | undefined>) => ({
+        description: p.description,
+        messages: [{ role: 'user' as const, content: { type: 'text' as const, text: await p.messages(args) } }],
+      }),
+    );
   }
   const currentGrant = (): string[] | null => (group ? grantedScopes(group, cfg) : null);
 
