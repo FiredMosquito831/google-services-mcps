@@ -587,6 +587,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           recurring_event_id: e.recurringEventId ?? undefined,
           // 1.40.0: the colour create and update set (absent when the event has the calendar's colour).
           ...(e.colorId ? { color_id: e.colorId } : {}),
+          ...(e.guestsCanModify !== undefined ? { guests_can_modify: e.guestsCanModify } : {}),
+          ...(e.guestsCanInviteOthers !== undefined ? { guests_can_invite_others: e.guestsCanInviteOthers } : {}),
+          ...(e.guestsCanSeeOtherGuests !== undefined ? { guests_can_see_other_guests: e.guestsCanSeeOtherGuests } : {}),
         };
       },
     }),
@@ -727,6 +730,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           .max(MAX_ATTACHMENTS)
           .optional()
           .describe('Files to attach, as links (at most 25). Attaching does not share a Drive file with the guests; share it in Drive.'),
+        guests_can_modify: z.boolean().optional().describe('Whether attendees may edit the event (Calendar guestsCanModify).'),
+        guests_can_invite_others: z.boolean().optional().describe('Whether attendees may invite others (Calendar guestsCanInviteOthers).'),
+        guests_can_see_other_guests: z.boolean().optional().describe('Whether attendees can view the full guest list (Calendar guestsCanSeeOtherGuests).'),
         event_type: z
           .enum(STATUS_TYPES)
           .optional()
@@ -765,6 +771,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         color_id,
         availability: free,
         attachments,
+        guests_can_modify,
+        guests_can_invite_others,
+        guests_can_see_other_guests,
         event_type,
         auto_decline,
         decline_message,
@@ -798,6 +807,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
             ...(color_id !== undefined ? { colorId: color_id } : {}),
             ...(free !== undefined ? { transparency: transparencyOf(free) } : {}),
             ...(files ? { attachments: files } : {}),
+            ...(guests_can_modify !== undefined ? { guestsCanModify: guests_can_modify } : {}),
+            ...(guests_can_invite_others !== undefined ? { guestsCanInviteOthers: guests_can_invite_others } : {}),
+            ...(guests_can_see_other_guests !== undefined ? { guestsCanSeeOtherGuests: guests_can_see_other_guests } : {}),
             ...status,
           },
         });
@@ -851,6 +863,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         availability,
         add_attachments: z.array(attachmentArg).max(MAX_ATTACHMENTS).optional().describe('Files to attach, as links; the attached ones stay (at most 25 in all).'),
         remove_attachments: z.array(z.string()).optional().describe('Attached files to remove, by their file_url (calendar_get_event lists them).'),
+        guests_can_modify: z.boolean().optional().describe('Whether attendees may edit the event (guestsCanModify).'),
+        guests_can_invite_others: z.boolean().optional().describe('Whether attendees may invite others (guestsCanInviteOthers).'),
+        guests_can_see_other_guests: z.boolean().optional().describe('Whether attendees can see the guest list (guestsCanSeeOtherGuests).'),
       },
       async handler({
         calendar_id,
@@ -873,6 +888,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         availability: free,
         add_attachments,
         remove_attachments,
+        guests_can_modify,
+        guests_can_invite_others,
+        guests_can_see_other_guests,
       }) {
         if (start !== undefined && end !== undefined) checkSameKind(start, end);
         const changesGuests = (add_attendees?.length ?? 0) + (remove_attendees?.length ?? 0) > 0;
@@ -893,6 +911,9 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         if (shown !== undefined) patch.visibility = shown;
         if (color_id !== undefined) patch.colorId = color_id;
         if (free !== undefined) patch.transparency = transparencyOf(free);
+        if (guests_can_modify !== undefined) patch.guestsCanModify = guests_can_modify;
+        if (guests_can_invite_others !== undefined) patch.guestsCanInviteOthers = guests_can_invite_others;
+        if (guests_can_see_other_guests !== undefined) patch.guestsCanSeeOtherGuests = guests_can_see_other_guests;
         const movesTimes = start !== undefined || end !== undefined;
         if (!Object.keys(patch).length && !movesTimes && !changesGuests && !changesFiles && add_meet !== true) {
           throw new Error(

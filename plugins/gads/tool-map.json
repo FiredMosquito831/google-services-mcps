@@ -76,6 +76,22 @@
     "title": "admob.accounts.networkReport.generate"
   },
   {
+    "name": "mcp__plugin_gads_gads__ads_create_label",
+    "kind": "dynamic",
+    "scopes": [
+      "https://www.googleapis.com/auth/adwords"
+    ],
+    "title": "Create Google Ads label"
+  },
+  {
+    "name": "mcp__plugin_gads_gads__ads_create_text_asset",
+    "kind": "dynamic",
+    "scopes": [
+      "https://www.googleapis.com/auth/adwords"
+    ],
+    "title": "Create Google Ads text asset"
+  },
+  {
     "name": "mcp__plugin_gads_gads__ads_list_customers",
     "kind": "read",
     "scopes": [

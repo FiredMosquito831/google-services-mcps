@@ -943,6 +943,12 @@ const CASES = {
       expect: ['googleads.customers.googleAds.mutate'],
     },
   ],
+  ads_create_label: [
+    { args: { customer_id: '1234567890', name: 'Brand Q4', description: 'Holiday campaigns', background_color: '#1A73E8' }, expect: ['googleads.customers.googleAds.mutate'] },
+  ],
+  ads_create_text_asset: [
+    { args: { customer_id: '1234567890', text: 'Shop Winter Sale', name: 'Headline 1', final_urls: ['https://example.com/sale'] }, expect: ['googleads.customers.googleAds.mutate'] },
+  ],
 
   // workspace-admin
   admin_users_list: [{ args: { customer: 'my_customer', query: 'email:a*', max_results: 10, page_token: 'p1', order_by: 'email' }, expect: ['directory.users.list'] }],
@@ -1059,6 +1065,8 @@ const CASES = {
     { args: { fields: ['photos'], page_size: 1000, page_token: 'p1', sort_order: 'FIRST_NAME_ASCENDING' }, expect: ['people.people.connections.list'] },
   ],
   contacts_delete: [{ args: { resource_name: 'people/c1' }, prepare: true, expect: ['people.people.get', 'people.people.deleteContact'] }],
+  contacts_search_other: [{ args: { query: 'ana', max_results: 5 }, expect: ['people.otherContacts.search'] }],
+  contacts_list_groups: [{ args: { page_size: 20, page_token: 'p1' }, expect: ['people.contactGroups.list'] }],
   profile_me: [{ args: {}, expect: ['oauth2.userinfo.get'] }],
 
   // gclassroom (1.14.0)
@@ -1499,7 +1507,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 207, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 211, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

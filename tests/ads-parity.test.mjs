@@ -300,3 +300,19 @@ test('Q015: built gads server mounts all four read-only MCP reference resources 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ads_create_label & ads_create_text_asset default validate_only=true and build label/asset mutateOperations cleanly', async () => {
+  reset(() => ({ mutateOperationResponses: [{ labelResult: { resourceName: 'customers/1234567890/labels/1' } }] }));
+  const lbl = await run('ads_create_label', { customer_id: '123-456-7890', name: 'Q4 Search', background_color: '#0B8043', description: 'Seasonal' });
+  assert.equal(lbl.validateOnly, true);
+  assert.deepEqual(calls[0].body.mutateOperations, [
+    { labelOperation: { create: { name: 'Q4 Search', textLabel: { description: 'Seasonal', backgroundColor: '#0B8043' } } } },
+  ]);
+
+  reset(() => ({ mutateOperationResponses: [{ assetResult: { resourceName: 'customers/1234567890/assets/2' } }] }));
+  const asset = await run('ads_create_text_asset', { customer_id: '1234567890', text: 'Free Shipping', name: 'Promo', final_urls: ['https://example.com'] });
+  assert.equal(asset.validateOnly, true);
+  assert.deepEqual(calls[0].body.mutateOperations, [
+    { assetOperation: { create: { name: 'Promo', textAsset: { text: 'Free Shipping' }, finalUrls: ['https://example.com'] } } },
+  ]);
+});

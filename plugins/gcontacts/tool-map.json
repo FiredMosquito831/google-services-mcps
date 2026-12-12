@@ -89,6 +89,16 @@
     "title": "List your contacts"
   },
   {
+    "name": "mcp__plugin_gcontacts_gcontacts__contacts_list_groups",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/contacts",
+      "https://www.googleapis.com/auth/contacts.readonly"
+    ],
+    "methodId": "people.contactGroups.list",
+    "title": "List Google Contact groups"
+  },
+  {
     "name": "mcp__plugin_gcontacts_gcontacts__contacts_search",
     "kind": "read",
     "scopes": [
@@ -104,6 +114,15 @@
       "https://www.googleapis.com/auth/directory.readonly"
     ],
     "title": "Search the Workspace directory"
+  },
+  {
+    "name": "mcp__plugin_gcontacts_gcontacts__contacts_search_other",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/contacts.other.readonly"
+    ],
+    "methodId": "people.otherContacts.search",
+    "title": "Search Google Other Contacts"
   },
   {
     "name": "mcp__plugin_gcontacts_gcontacts__data_archive_jobs_archive_state",

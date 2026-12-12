@@ -42,7 +42,7 @@ In the chat: `auth_login` with `"with": ["health"]` (or `["portability"]`, or bo
 | Area | Tools | Safety | What it does |
 |---|---|---|---|
 | People (short answers) | `contacts_search_directory`, `contacts_search`, `profile_me` | read | Search the Workspace directory or your contacts with a ready readMask, read your own name and email |
-| | `contacts_list`, `contacts_delete` | read, destructive | List every contact, page by page (hand-written, 2.8.0); delete one, named in its approval |
+| | `contacts_list`, `contacts_search_other`, `contacts_list_groups`, `contacts_delete` | read, destructive | List every contact page by page, search "Other contacts" (people you emailed), list contact groups, or delete a contact named in its approval |
 | Contacts | `people_people_search_contacts`, `people_people_get`, `people_contact_groups_list` | read | Search contacts, read a contact, list groups |
 | | `people_search_directory_people`, `people_list_directory_people` | read | Search and list people in the directory |
 | | `people_people_create_contact`, `people_people_update_contact` | write | Create or change a contact |

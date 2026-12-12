@@ -57,11 +57,11 @@ test('three reads; the scopes of the People methods; profile_me has the userinfo
   for (const t of tools.values()) {
     assert.equal(t.inputSchema.confirm, undefined, `${t.name}: no model-controlled confirm`);
     // 2.8.0: contacts_list and contacts_delete are hand-written tools of this server, not ports of Google's three.
-    if (['contacts_list', 'contacts_delete'].includes(t.name)) continue;
+    if (['contacts_list', 'contacts_delete', 'contacts_search_other', 'contacts_list_groups'].includes(t.name)) continue;
     assert.equal(t.kind, 'read', t.name);
     assert.match(t.description, /Google's People MCP server/, `${t.name} names the official tool it matches`);
   }
-  assert.deepEqual([...tools.keys()], ['contacts_search_directory', 'contacts_search', 'contacts_list', 'contacts_delete', 'profile_me']);
+  assert.deepEqual([...tools.keys()], ['contacts_search_directory', 'contacts_search', 'contacts_list', 'contacts_delete', 'profile_me', 'contacts_search_other', 'contacts_list_groups']);
   assert.equal(tools.get('contacts_list').kind, 'read');
   assert.deepEqual(tools.get('contacts_list').scopes, [G('contacts'), G('contacts.readonly')]);
   assert.equal(tools.get('contacts_delete').kind, 'destructive');
@@ -175,4 +175,18 @@ test("profile_me: name, email and picture from userinfo; without the profile sco
   const bare = await run('profile_me', {});
   assert.equal(bare.email, 'me@example.com');
   assert.match(bare.note, /lacks the userinfo\.profile scope/);
+});
+
+test('contacts_search_other & contacts_list_groups send warm-up / clean summaries', async () => {
+  reset(() => ({ results: [{ person: { resourceName: 'otherContacts/o1', names: [{ displayName: 'Alex Other' }], emailAddresses: [{ value: 'alex@example.org' }] } }] }));
+  const other = await run('contacts_search_other', { query: 'alex' });
+  assert.equal(calls.length, 2, 'sends warm-up query before search query');
+  assert.equal(calls[0].query.query, '');
+  assert.equal(other.people[0].emails[0], 'alex@example.org');
+  assert.deepEqual(tools.get('contacts_search_other').scopes, [G('contacts.other.readonly')]);
+
+  reset(() => ({ contactGroups: [{ resourceName: 'contactGroups/g1', formattedName: 'VIP Clients', groupType: 'USER_CONTACT_GROUP', memberCount: 14 }], nextPageToken: 'gp2' }));
+  const groups = await run('contacts_list_groups', { page_size: 10 });
+  assert.deepEqual(groups.groups, [{ resource_name: 'contactGroups/g1', name: 'VIP Clients', group_type: 'USER_CONTACT_GROUP', member_count: 14 }]);
+  assert.equal(groups.next_page_token, 'gp2');
 });

@@ -4,11 +4,11 @@ Google Ads API (accounts, campaigns, ad groups, ads, keywords, budgets, conversi
 
 - Plugin: `gads`, MCP server: `gads`, login: Desktop OAuth client, then `login business`
 - Install: `claude plugin install gads@google-services-mcps`
-- Tools: 339 total. Curated 12, per-method 323, gateway 3. Read 106, write 189, destructive 20, dynamic 24.
+- Tools: 341 total. Curated 14, per-method 323, gateway 3. Read 106, write 189, destructive 20, dynamic 26.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 339, google 11, curated 15 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 341, google 11, curated 17 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -27,13 +27,15 @@ Our read-only google toolset exposes four read tools (matching Google's three re
 | `ads_resource_metadata` | `get_resource_metadata` | The two field queries Google's get_resource_metadata runs (the resource's attributes, then every field selectable with it), as selectable, filterable and sortable name lists. |
 | `ads_search_stream` | `search` | The curated SELECT-only streamed read: googleAds:searchStream joins all batches into one results array, with no row cap and no resume token; only the result limit can cut whole rows. It takes the same query forms and per-call login_customer_id as ads_search. Google documents one SearchStream request as one operation however many batches it returns. |
 
-## Curated tools (12)
+## Curated tools (14)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
 | `account_remove` | write | Remove a signed-in account | (none) |
 | `account_set_default` | write | Set the default account | (none) |
 | `accounts_list` | read | Signed-in accounts | (none) |
+| `ads_create_label` | dynamic | Create Google Ads label | adwords |
+| `ads_create_text_asset` | dynamic | Create Google Ads text asset | adwords |
 | `ads_list_customers` | read | List Google Ads accounts | adwords |
 | `ads_mutate` | dynamic | Change Google Ads resources | adwords |
 | `ads_resource_metadata` | read | Fields of a Google Ads resource | adwords |

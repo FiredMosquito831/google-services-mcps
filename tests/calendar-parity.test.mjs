@@ -404,3 +404,26 @@ test('get_event: adds the Meet link, reminders, attachments, event type, creator
   assert.equal(out.organizer, undefined);
   assert.deepEqual(out.attendees[1], { email: 'Ana@example.com', response_status: 'accepted', optional: false, organizer: false });
 });
+
+test('Q046 guest permissions: guests_can_modify, guests_can_invite_others and guests_can_see_other_guests pass through create, update and get', async () => {
+  reset(() => ({ ...EVENT, guestsCanModify: true, guestsCanInviteOthers: false, guestsCanSeeOtherGuests: false }));
+  await run('calendar_create_event', {
+    summary: 'Sync',
+    start: '2026-11-02T10:00:00Z',
+    end: '2026-11-02T11:00:00Z',
+    guests_can_modify: true,
+    guests_can_invite_others: false,
+    guests_can_see_other_guests: false,
+  });
+  assert.equal(calls[0].body.guestsCanModify, true);
+  assert.equal(calls[0].body.guestsCanInviteOthers, false);
+  assert.equal(calls[0].body.guestsCanSeeOtherGuests, false);
+
+  reset(() => EVENT);
+  await run('calendar_update_event', { event_id: 'ev-1', guests_can_modify: false, guests_can_see_other_guests: true });
+  assert.equal(calls[0].body.guestsCanModify, false);
+  assert.equal(calls[0].body.guestsCanSeeOtherGuests, true);
+
+  reset(() => ({ ...EVENT, guestsCanModify: true }));
+  assert.equal((await run('calendar_get_event', { event_id: 'ev-1' })).guests_can_modify, true);
+});

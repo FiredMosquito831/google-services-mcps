@@ -473,6 +473,47 @@ const mutateShape = {
 
 /** Tool definitions for the gads server: the Google Ads REST API with the business group's OAuth token. */
 export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
+  async function runMutate(
+    target: string,
+    customerIdRaw: string | number,
+    loginCustomerIdRaw: string | number | undefined,
+    operations: Operation[],
+    validateOnly: boolean | undefined,
+    ctx: { gate: (g: { kind: 'read' | 'write' | 'destructive'; target: string; methodId?: string; args?: unknown }) => Promise<void> },
+  ) {
+    for (const op of operations) resourceOperation(op);
+    const customerIdDigits = customerIdOf(customerIdRaw, 'customer_id');
+    const loginCustomerIdDigits = loginCustomerIdRaw === undefined ? undefined : customerIdOf(loginCustomerIdRaw, 'login_customer_id');
+    const mutate = curatedMutateBody({ operations, validate_only: validateOnly });
+    const body = { mutateOperations: mutate.operations, validateOnly: mutate.validateOnly };
+    const session = await adsSession(cfg);
+    const kind = resolveDynamicKind(GOOGLE_ADS_MUTATE_METHOD, mutate) ?? 'destructive';
+    if (kind !== 'read') {
+      const summary = summariseOperations(operations);
+      await ctx.gate({
+        kind,
+        target,
+        methodId: GOOGLE_ADS_MUTATE_METHOD,
+        args: {
+          customer_id: customerIdDigits,
+          ...(loginCustomerIdDigits ? { login_customer_id: loginCustomerIdDigits } : {}),
+          validate_only: false,
+          operation_count: summary.operation_count,
+          by_operation: summary.by_operation,
+          operations: summary.operations,
+          ...(summary.remaining > 0 ? { more_operations: summary.remaining, note: `${summary.remaining} more operation(s) are sent too; they are in the request.` } : {}),
+        },
+      });
+    }
+    const res = await session.request<AdsMutateResponse>({
+      method: 'POST',
+      path: `customers/${customerIdDigits}/googleAds:mutate`,
+      body,
+      ...(loginCustomerIdDigits ? { loginCustomerId: loginCustomerIdDigits } : {}),
+    });
+    return mutate.validateOnly ? { validateOnly: true, note: 'Nothing was changed. Google checked these operations.', ...res } : res;
+  }
+
   return [
     defineTool({
       name: 'ads_list_customers',
@@ -627,42 +668,69 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       inputSchema: mutateShape,
       async handler(args, ctx) {
         const input = z.object(mutateShape).parse(args);
-        const operations = input.operations;
-        for (const op of operations) resourceOperation(op);
-        const customerIdDigits = customerIdOf(input.customer_id, 'customer_id');
-        const loginCustomerId = input.login_customer_id === undefined ? undefined : customerIdOf(input.login_customer_id, 'login_customer_id');
-        // validate_only is read as validateOnly by curatedMutateBody (default true): the same normalisation the hook uses.
-        const mutate = curatedMutateBody({ operations, validate_only: input.validate_only });
-        const body = { mutateOperations: mutate.operations, validateOnly: mutate.validateOnly };
-        const session = await adsSession(cfg);
-        // The same rule as the generated and gateway mutate methods (core/dynamic.ts): a validate-only call is a read.
-        const kind = resolveDynamicKind(GOOGLE_ADS_MUTATE_METHOD, mutate) ?? 'destructive';
-        if (kind !== 'read') {
-          // The approval shows one line per operation, removals first, instead of a pretty-printed body that it would cut
-          // at 2,000 characters (the review's G5). The request sent is still the body built above, unchanged.
-          const summary = summariseOperations(operations);
-          await ctx.gate({
-            kind,
-            target: 'ads_mutate',
-            methodId: GOOGLE_ADS_MUTATE_METHOD,
-            args: {
-              customer_id: customerIdDigits,
-              ...(loginCustomerId ? { login_customer_id: loginCustomerId } : {}),
-              validate_only: false,
-              operation_count: summary.operation_count,
-              by_operation: summary.by_operation,
-              operations: summary.operations,
-              ...(summary.remaining > 0 ? { more_operations: summary.remaining, note: `${summary.remaining} more operation(s) are sent too; they are in the request.` } : {}),
+        return runMutate('ads_mutate', input.customer_id, input.login_customer_id, input.operations, input.validate_only, ctx);
+      },
+    }),
+    defineTool({
+      name: 'ads_create_label',
+      title: 'Create Google Ads label',
+      description:
+        'Create a Google Ads account label concisely (via googleAds:mutate labelOperation.create, defaulting validate_only to true). Supports description, hex background_color, and per-call login_customer_id.',
+      kind: 'dynamic',
+      scopes: ADS_SCOPES,
+      inputSchema: {
+        customer_id: customerId,
+        login_customer_id: loginCustomerId,
+        name: z.string().trim().min(1).describe('Label name.'),
+        description: z.string().optional().describe('Optional label description.'),
+        background_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex color such as #FF0000.').optional().describe('Optional hex color, e.g. #1A73E8.'),
+        validate_only: z.boolean().optional().describe('Default true: validates without creating the label. Pass false to create after confirmation.'),
+      },
+      async handler(args, ctx) {
+        const op: Operation = {
+          labelOperation: {
+            create: {
+              name: args.name.trim(),
+              ...(args.description !== undefined || args.background_color !== undefined
+                ? {
+                    textLabel: {
+                      ...(args.description !== undefined ? { description: args.description } : {}),
+                      ...(args.background_color !== undefined ? { backgroundColor: args.background_color } : {}),
+                    },
+                  }
+                : {}),
             },
-          });
-        }
-        const res = await session.request<AdsMutateResponse>({
-          method: 'POST',
-          path: `customers/${customerIdDigits}/googleAds:mutate`,
-          body,
-          ...(loginCustomerId ? { loginCustomerId } : {}),
-        });
-        return mutate.validateOnly ? { validateOnly: true, note: 'Nothing was changed. Google checked these operations.', ...res } : res;
+          },
+        };
+        return runMutate('ads_create_label', args.customer_id, args.login_customer_id, [op], args.validate_only, ctx);
+      },
+    }),
+    defineTool({
+      name: 'ads_create_text_asset',
+      title: 'Create Google Ads text asset',
+      description:
+        'Create a Google Ads TextAsset concisely (via googleAds:mutate assetOperation.create, defaulting validate_only to true). Supports optional asset name, final_urls, and per-call login_customer_id.',
+      kind: 'dynamic',
+      scopes: ADS_SCOPES,
+      inputSchema: {
+        customer_id: customerId,
+        login_customer_id: loginCustomerId,
+        text: z.string().trim().min(1).describe('Text content of the asset.'),
+        name: z.string().trim().min(1).optional().describe('Optional internal asset name.'),
+        final_urls: z.array(z.string().url()).optional().describe('Optional final URLs associated with the asset.'),
+        validate_only: z.boolean().optional().describe('Default true: validates without creating the asset. Pass false to create after confirmation.'),
+      },
+      async handler(args, ctx) {
+        const op: Operation = {
+          assetOperation: {
+            create: {
+              ...(args.name ? { name: args.name.trim() } : {}),
+              textAsset: { text: args.text.trim() },
+              ...(args.final_urls?.length ? { finalUrls: args.final_urls } : {}),
+            },
+          },
+        };
+        return runMutate('ads_create_text_asset', args.customer_id, args.login_customer_id, [op], args.validate_only, ctx);
       },
     }),
   ];

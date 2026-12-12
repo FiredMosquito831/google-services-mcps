@@ -89,6 +89,8 @@ test('the five ads tools: names, kinds, the adwords scope and the name length', 
   assert.deepEqual(
     tools.map((t) => [t.name, t.kind]).sort(),
     [
+      ['ads_create_label', 'dynamic'],
+      ['ads_create_text_asset', 'dynamic'],
       ['ads_list_customers', 'read'],
       ['ads_mutate', 'dynamic'],
       ['ads_resource_metadata', 'read'],

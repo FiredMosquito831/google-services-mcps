@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { RuntimeConfig } from '../core/config.js';
 import { getAuthClient, googleScopes } from '../core/auth.js';
 import { defineTool, type ToolDef } from '../core/tools.js';
+import { fitItems } from '../core/result-shape.js';
 import { makeCloudCall, type CloudCall } from './cloud-http.js';
 
 const PEOPLE = 'https://people.googleapis.com/v1';
@@ -24,6 +25,7 @@ const USERINFO = 'https://www.googleapis.com/oauth2/v2/userinfo';
 
 /** The person fields read when the caller names none: enough to tell people apart and reach them. */
 export const DEFAULT_PERSON_FIELDS = ['names', 'emailAddresses', 'phoneNumbers', 'organizations'] as const;
+export const OTHER_CONTACT_FIELDS = ['names', 'emailAddresses', 'phoneNumbers', 'metadata'] as const;
 /** The person fields a caller may ask for (the readMask values of searchContacts and searchDirectoryPeople). */
 export const PERSON_FIELDS = [
   'addresses',
@@ -236,6 +238,66 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
             ? { note: 'Google returned no name: the sign-in lacks the userinfo.profile scope. Sign in again (auth_login with this account) to see the name.' }
             : {}),
         };
+      },
+    }),
+    defineTool({
+      name: 'contacts_search_other',
+      title: 'Search Google Other Contacts',
+      description: `Search people in "Other contacts" (people you emailed or interacted with who are not saved to your main Contacts) via otherContacts.search with warm-up cache refresh. Uses contacts.other.readonly. ${CAUTION}`,
+      kind: 'read',
+      methodId: 'people.otherContacts.search',
+      scopes: googleScopes('contacts.other.readonly'),
+      inputSchema: {
+        query: z.string().min(1).describe('Name or email prefix to match in Other contacts.'),
+        fields: z
+          .array(z.enum(OTHER_CONTACT_FIELDS))
+          .optional()
+          .describe('Person fields to return (default names, emailAddresses, phoneNumbers).'),
+        max_results: z.number().int().min(1).max(30).optional().describe('Results per call (1-30; default 10).'),
+      },
+      async handler({ query, fields: wanted, max_results }) {
+        const readMask = readMaskOf(wanted?.length ? wanted : ['names', 'emailAddresses', 'phoneNumbers']);
+        await call({ url: `${PEOPLE}/otherContacts:search`, query: { query: '', readMask } });
+        const res = await call<{ results?: Array<{ person?: Person }> }>({
+          url: `${PEOPLE}/otherContacts:search`,
+          query: { query, readMask, pageSize: max_results ?? 10 },
+        });
+        const people = (res.data.results ?? []).map((r) => r.person).filter((p): p is Person => !!p).map(personSummary);
+        return { people, ...(people.length > 1 ? { note: 'Several people match: ask which one is meant.' } : {}) };
+      },
+    }),
+    defineTool({
+      name: 'contacts_list_groups',
+      title: 'List Google Contact groups',
+      description:
+        'List Google Contact groups (labels/groups with member count and group type) cleanly via people.contactGroups.list.',
+      kind: 'read',
+      methodId: 'people.contactGroups.list',
+      scopes: googleScopes('contacts', 'contacts.readonly'),
+      inputSchema: {
+        page_size: z.number().int().min(1).max(1000).optional().describe('Groups per page (1-1000; default 100).'),
+        page_token: z.string().optional().describe('next_page_token from previous call.'),
+      },
+      async handler({ page_size, page_token }) {
+        const res = await call<{
+          contactGroups?: Array<{ resourceName?: string; name?: string; formattedName?: string; groupType?: string; memberCount?: number }>;
+          nextPageToken?: string;
+        }>({
+          url: `${PEOPLE}/contactGroups`,
+          query: { pageSize: page_size ?? 100, pageToken: page_token },
+        });
+        const groups = (res.data.contactGroups ?? []).map((g) => ({
+          resource_name: g.resourceName,
+          name: g.formattedName ?? g.name,
+          group_type: g.groupType,
+          ...(g.memberCount !== undefined ? { member_count: g.memberCount } : {}),
+        }));
+        return fitItems(
+          { groups, ...(res.data.nextPageToken ? { next_page_token: res.data.nextPageToken } : {}) },
+          'groups',
+          cfg.maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} contact groups; lower page_size or use page_token.` }),
+        );
       },
     }),
   ];
