@@ -114,22 +114,23 @@ test('requirements: the gdrive google list resolves to drive.readonly (readonly)
   assert.deepEqual(resolveScopes(google, 'readwrite').scopes, [G('drive')]);
 });
 
-test('requirements: the gcloud google list (66 tools, no gateway) resolves to Cloud read-only scopes and to cloud-platform', async () => {
+test('requirements: the gcloud google list (74 tools, no gateway) resolves to Cloud read-only scopes and to cloud-platform', async () => {
   const { cfg } = tempTokens();
   const google = await requirementsFor(['gcloud'], cfg, { ...quiet, toolset: 'google' });
-  assert.equal(google.length, 66);
+  assert.equal(google.length, 74);
   assert.equal(google.filter((r) => r.gateway).length, 0, 'no api_call in the list, so no gateway method counts');
   const readonly = resolveScopes(google, 'readonly');
   // Since 1.32.1 monitoring.read counts as view-only (Google: "View monitoring data ..."), so the Monitoring reads join.
   assert.deepEqual(readonly.scopes, [G('cloud-billing.readonly'), G('cloud-platform.read-only'), G('monitoring.read')]);
-  // IAM lists only cloud-platform, so these reads stay outside a readonly login, as with the all toolset.
-  for (const tool of ['iam_roles_list', 'iam_role_get', 'iam_policies_get']) {
+  // IAM and Cloud SQL list only write/admin/cloud-platform scopes, so these reads stay outside a readonly login.
+  for (const tool of ['iam_roles_list', 'iam_role_get', 'iam_policies_get', 'sql_instances_list', 'sql_instance_get']) {
     assert.ok(readonly.uncovered.includes(`gcloud/${tool}`), tool);
   }
   for (const tool of [
     'monitoring_query_promql', 'monitoring_dashboards_list', 'monitoring_dashboard_get', 'logging_entries_list',
     'logging_log_names_list', 'logging_buckets', 'logging_views',
     'billing_price_lookup', 'billing_account_services', 'billing_account_sku_groups', 'billing_account_skus', 'billing_sku_groups',
+    'cloudrun_services_list', 'cloudrun_service_get', 'compute_instances_list', 'compute_instance_get', 'gke_clusters_list', 'gke_cluster_get',
     'gcs_read_text', 'bq_query_read', 'cloud_projects_search',
   ]) {
     assert.ok(readonly.covered.includes(`gcloud/${tool}`), tool);

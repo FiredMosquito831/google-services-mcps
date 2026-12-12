@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { googleScopes } from '../core/auth.js';
+import { fitItems } from '../core/result-shape.js';
 import { defineTool, type ToolDef } from '../core/tools.js';
 import type { CloudCall } from './cloud-http.js';
 
@@ -17,13 +18,21 @@ const MONITORING = 'https://monitoring.googleapis.com/v1';
 const IAM = 'https://iam.googleapis.com/v1';
 const BILLING_V1 = 'https://cloudbilling.googleapis.com/v1';
 const BILLING_V1BETA = 'https://cloudbilling.googleapis.com/v1beta';
+const RUN_V2 = 'https://run.googleapis.com/v2';
+const COMPUTE_V1 = 'https://compute.googleapis.com/compute/v1';
+const SQLADMIN_V1 = 'https://sqladmin.googleapis.com/v1';
+const CONTAINER_V1 = 'https://container.googleapis.com/v1';
 
 // The scopes Discovery lists for each method, narrowest first. Any one of them grants the tool.
 const LOGGING_READ_SCOPES = googleScopes('logging.read', 'cloud-platform.read-only', 'logging.admin', 'cloud-platform');
 const MONITORING_READ_SCOPES = googleScopes('monitoring.read', 'monitoring', 'cloud-platform');
-// IAM v1 lists only cloud-platform for the role reads, so a readonly login cannot run them.
+// IAM v1 and SQL Admin v1 list only write/admin/cloud-platform scopes, so a readonly login cannot run them.
 const IAM_ROLE_SCOPES = googleScopes('cloud-platform');
 const BILLING_READ_SCOPES = googleScopes('cloud-billing.readonly', 'cloud-billing', 'cloud-platform');
+const RUN_READ_SCOPES = googleScopes('run.readonly', 'cloud-platform.read-only', 'run', 'cloud-platform');
+const COMPUTE_READ_SCOPES = googleScopes('compute.readonly', 'cloud-platform.read-only', 'compute', 'cloud-platform');
+const SQL_READ_SCOPES = googleScopes('sqlservice.admin', 'cloud-platform');
+const GKE_READ_SCOPES = googleScopes('container.read-only', 'cloud-platform.read-only', 'container', 'cloud-platform');
 
 const projectId = z.string().min(6).max(30).describe('Project ID, for example my-project-123 (not the project number).');
 const pageToken = z.string().min(1).optional().describe('next_page_token from the previous answer, for the next page.');
@@ -585,7 +594,7 @@ export function opsTools(call: CloudCall): ToolDef[] {
  * Read wrappers for the 17 official Cloud MCP read names that have no named tool of their own (five Logging and twelve
  * Cloud Billing). All use the read scopes Discovery lists for the underlying GET methods.
  */
-export function cloudReadFamilyTools(call: CloudCall): ToolDef[] {
+export function cloudReadFamilyTools(call: CloudCall, maxResultChars = 25_000): ToolDef[] {
   const enc = encodeURIComponent;
   const accountId = z.string().regex(BILLING_ACCOUNT_RE, 'billing_account looks like 012345-6789AB-CDEF01.');
   const accountOf = (value: string): string => (BILLING_ACCOUNT_RE.exec(value) as RegExpExecArray)[2] as string;
@@ -850,6 +859,388 @@ export function cloudReadFamilyTools(call: CloudCall): ToolDef[] {
         }
         const rows = res.data.skuGroups ?? [];
         return { count: rows.length, sku_groups: rows.map(groupRow), ...next(res.data.nextPageToken) };
+      },
+    }),
+
+    // ---- Cloud Run v2, Compute Engine v1, Cloud SQL v1, GKE v1 curated read wrappers ----
+    defineTool({
+      name: 'cloudrun_services_list',
+      title: 'List Cloud Run services',
+      description:
+        'List Cloud Run v2 services in a project across all locations (location "-") or one region: compact service names, URLs, ingress, latest ready revision and update times.',
+      kind: 'read',
+      scopes: RUN_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        location: z.string().min(1).optional().describe('Region such as us-central1, or omit ("-") for all locations.'),
+        page_size: z.number().int().min(1).max(100).optional().describe('Maximum services per page (1-100).'),
+        page_token: pageToken,
+      },
+      async handler({ project_id, location, page_size, page_token }) {
+        const loc = location ?? '-';
+        const res = await call<{
+          services?: Array<{
+            name?: string;
+            uri?: string;
+            ingress?: string;
+            latestReadyRevision?: string;
+            creator?: string;
+            updateTime?: string;
+          }>;
+          nextPageToken?: string;
+        }>({
+          url: `${RUN_V2}/projects/${enc(project_id)}/locations/${enc(loc)}/services`,
+          query: { pageSize: page_size, pageToken: page_token },
+        });
+        const services = (res.data.services ?? []).map((s) => ({
+          name: s.name,
+          id: lastPart(s.name),
+          uri: s.uri,
+          ingress: s.ingress,
+          latest_ready_revision: lastPart(s.latestReadyRevision),
+          update_time: s.updateTime,
+        }));
+        return fitItems(
+          { project_id, location: loc, count: services.length, services, ...next(res.data.nextPageToken) },
+          'services',
+          maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} services; lower page_size or specify a location.` }),
+        );
+      },
+    }),
+    defineTool({
+      name: 'cloudrun_service_get',
+      title: 'Get Cloud Run service details',
+      description:
+        'Read one Cloud Run v2 service by full resource name (projects/P/locations/L/services/S) or project_id + location + service_id: URL, ingress, traffic targets, container images and conditions.',
+      kind: 'read',
+      scopes: RUN_READ_SCOPES,
+      inputSchema: {
+        name: z.string().regex(/^projects\/[^/]+\/locations\/[^/]+\/services\/[^/]+$/, 'name looks like projects/P/locations/L/services/S.').optional(),
+        project_id: projectId.optional(),
+        location: z.string().min(1).optional(),
+        service_id: PATH_PART.optional(),
+      },
+      async handler({ name, project_id, location, service_id }) {
+        if (name && (project_id || location || service_id)) throw new Error('Give name alone, or project_id, location and service_id.');
+        const path = name ?? (project_id && location && service_id ? `projects/${enc(project_id)}/locations/${enc(location)}/services/${enc(service_id)}` : undefined);
+        if (!path) throw new Error('cloudrun_service_get needs name, or project_id + location + service_id.');
+        const s = (
+          await call<{
+            name?: string;
+            uri?: string;
+            ingress?: string;
+            launchStage?: string;
+            latestReadyRevision?: string;
+            trafficStatuses?: Array<{ type?: string; revision?: string; percent?: number; tag?: string }>;
+            template?: { containers?: Array<{ image?: string; ports?: Array<{ containerPort?: number }> }>; scaling?: { minInstanceCount?: number; maxInstanceCount?: number } };
+            terminalCondition?: { type?: string; state?: string; message?: string };
+            updateTime?: string;
+          }>({ url: `${RUN_V2}/${path}` })
+        ).data;
+        return {
+          name: s.name,
+          uri: s.uri,
+          ingress: s.ingress,
+          launch_stage: s.launchStage,
+          latest_ready_revision: s.latestReadyRevision,
+          traffic: (s.trafficStatuses ?? []).map((t) => ({ revision: lastPart(t.revision), percent: t.percent, type: t.type, ...(t.tag ? { tag: t.tag } : {}) })),
+          containers: (s.template?.containers ?? []).map((c) => ({ image: c.image, ports: (c.ports ?? []).map((p) => p.containerPort) })),
+          scaling: s.template?.scaling,
+          terminal_condition: s.terminalCondition,
+          update_time: s.updateTime,
+        };
+      },
+    }),
+    defineTool({
+      name: 'compute_instances_list',
+      title: 'List Compute Engine VM instances',
+      description:
+        'List Compute Engine v1 VM instances across all zones (omit zone) or inside one zone: compact name, zone, machineType, status, internal/external IPs and creationTimestamp.',
+      kind: 'read',
+      scopes: COMPUTE_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        zone: z.string().min(1).optional().describe('Zone such as us-central1-a. Omit to aggregate across all zones.'),
+        filter: z.string().min(1).optional().describe('Compute API filter expression, such as status="RUNNING".'),
+        max_results: z.number().int().min(1).max(500).optional().describe('Maximum items per page (1-500).'),
+        page_token: pageToken,
+      },
+      async handler({ project_id, zone, filter, max_results, page_token }) {
+        type Vm = {
+          id?: string;
+          name?: string;
+          zone?: string;
+          machineType?: string;
+          status?: string;
+          networkInterfaces?: Array<{ networkIP?: string; accessConfigs?: Array<{ natIP?: string }> }>;
+          creationTimestamp?: string;
+        };
+        const summarizeVm = (v: Vm) => ({
+          id: v.id,
+          name: v.name,
+          zone: lastPart(v.zone),
+          machine_type: lastPart(v.machineType),
+          status: v.status,
+          internal_ips: (v.networkInterfaces ?? []).map((n) => n.networkIP).filter(Boolean),
+          external_ips: (v.networkInterfaces ?? []).flatMap((n) => (n.accessConfigs ?? []).map((a) => a.natIP)).filter(Boolean),
+          creation_timestamp: v.creationTimestamp,
+        });
+        if (zone) {
+          const res = await call<{ items?: Vm[]; nextPageToken?: string }>({
+            url: `${COMPUTE_V1}/projects/${enc(project_id)}/zones/${enc(zone)}/instances`,
+            query: { filter, maxResults: max_results, pageToken: page_token },
+          });
+          const instances = (res.data.items ?? []).map(summarizeVm);
+          return fitItems(
+            { project_id, zone, count: instances.length, instances, ...next(res.data.nextPageToken) },
+            'instances',
+            maxResultChars,
+            (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} instances; lower max_results or filter.` }),
+          );
+        }
+        const res = await call<{ items?: Record<string, { instances?: Vm[] }>; nextPageToken?: string }>({
+          url: `${COMPUTE_V1}/projects/${enc(project_id)}/aggregated/instances`,
+          query: { filter, maxResults: max_results, pageToken: page_token },
+        });
+        const instances = Object.values(res.data.items ?? {}).flatMap((scope) => (scope.instances ?? []).map(summarizeVm));
+        return fitItems(
+          { project_id, count: instances.length, instances, ...next(res.data.nextPageToken) },
+          'instances',
+          maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} instances; pass zone or filter.` }),
+        );
+      },
+    }),
+    defineTool({
+      name: 'compute_instance_get',
+      title: 'Get Compute Engine VM details',
+      description: 'Read one Compute Engine v1 VM instance: machine type, status, IPs, attached disks, service accounts and labels.',
+      kind: 'read',
+      scopes: COMPUTE_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        zone: z.string().min(1).describe('Compute zone such as us-central1-a.'),
+        instance: PATH_PART.describe('VM instance name.'),
+      },
+      async handler({ project_id, zone, instance }) {
+        const v = (
+          await call<{
+            id?: string;
+            name?: string;
+            zone?: string;
+            machineType?: string;
+            status?: string;
+            networkInterfaces?: Array<{ network?: string; subnetwork?: string; networkIP?: string; accessConfigs?: Array<{ natIP?: string; type?: string }> }>;
+            disks?: Array<{ deviceName?: string; boot?: boolean; diskSizeGb?: string; mode?: string }>;
+            serviceAccounts?: Array<{ email?: string; scopes?: string[] }>;
+            labels?: Record<string, string>;
+            creationTimestamp?: string;
+          }>({ url: `${COMPUTE_V1}/projects/${enc(project_id)}/zones/${enc(zone)}/instances/${enc(instance)}` })
+        ).data;
+        return {
+          id: v.id,
+          name: v.name,
+          zone: lastPart(v.zone),
+          machine_type: lastPart(v.machineType),
+          status: v.status,
+          network_interfaces: (v.networkInterfaces ?? []).map((n) => ({
+            network: lastPart(n.network),
+            subnetwork: lastPart(n.subnetwork),
+            internal_ip: n.networkIP,
+            external_ips: (n.accessConfigs ?? []).map((a) => a.natIP).filter(Boolean),
+          })),
+          disks: (v.disks ?? []).map((d) => ({ device_name: d.deviceName, boot: d.boot ?? false, size_gb: d.diskSizeGb, mode: d.mode })),
+          service_accounts: (v.serviceAccounts ?? []).map((s) => s.email),
+          labels: v.labels,
+          creation_timestamp: v.creationTimestamp,
+        };
+      },
+    }),
+    defineTool({
+      name: 'sql_instances_list',
+      title: 'List Cloud SQL instances',
+      description:
+        'List Cloud SQL Admin v1 database instances in a project: compact name, databaseVersion, region, tier, state, connectionName and IP addresses. Requires sqlservice.admin or cloud-platform (not covered by readonly login).',
+      kind: 'read',
+      scopes: SQL_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        filter: z.string().min(1).optional().describe('Optional filter expression, e.g. state:RUNNABLE.'),
+        max_results: z.number().int().min(1).max(1000).optional(),
+        page_token: pageToken,
+      },
+      async handler({ project_id, filter, max_results, page_token }) {
+        const res = await call<{
+          items?: Array<{
+            name?: string;
+            databaseVersion?: string;
+            region?: string;
+            gceZone?: string;
+            state?: string;
+            connectionName?: string;
+            settings?: { tier?: string };
+            ipAddresses?: Array<{ type?: string; ipAddress?: string }>;
+          }>;
+          nextPageToken?: string;
+        }>({
+          url: `${SQLADMIN_V1}/projects/${enc(project_id)}/instances`,
+          query: { filter, maxResults: max_results, pageToken: page_token },
+        });
+        const instances = (res.data.items ?? []).map((i) => ({
+          name: i.name,
+          database_version: i.databaseVersion,
+          region: i.region,
+          zone: i.gceZone,
+          tier: i.settings?.tier,
+          state: i.state,
+          connection_name: i.connectionName,
+          ip_addresses: i.ipAddresses,
+        }));
+        return fitItems(
+          { project_id, count: instances.length, instances, ...next(res.data.nextPageToken) },
+          'instances',
+          maxResultChars,
+          (shown, total) => ({ how_to_continue: `Showing ${shown} of ${total} SQL instances; lower max_results or pass filter.` }),
+        );
+      },
+    }),
+    defineTool({
+      name: 'sql_instance_get',
+      title: 'Get Cloud SQL instance details',
+      description:
+        'Read one Cloud SQL Admin v1 instance: databaseVersion, region, state, connectionName, IP addresses, tier, availabilityType and backup status. Requires sqlservice.admin or cloud-platform.',
+      kind: 'read',
+      scopes: SQL_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        instance: PATH_PART.describe('Cloud SQL instance ID.'),
+      },
+      async handler({ project_id, instance }) {
+        const i = (
+          await call<{
+            name?: string;
+            databaseVersion?: string;
+            region?: string;
+            gceZone?: string;
+            state?: string;
+            connectionName?: string;
+            createTime?: string;
+            ipAddresses?: Array<{ type?: string; ipAddress?: string }>;
+            settings?: { tier?: string; availabilityType?: string; backupConfiguration?: { enabled?: boolean } };
+          }>({ url: `${SQLADMIN_V1}/projects/${enc(project_id)}/instances/${enc(instance)}` })
+        ).data;
+        return {
+          name: i.name,
+          database_version: i.databaseVersion,
+          region: i.region,
+          zone: i.gceZone,
+          state: i.state,
+          connection_name: i.connectionName,
+          ip_addresses: i.ipAddresses,
+          settings: {
+            tier: i.settings?.tier,
+            availability_type: i.settings?.availabilityType,
+            backup_enabled: i.settings?.backupConfiguration?.enabled,
+          },
+          create_time: i.createTime,
+        };
+      },
+    }),
+    defineTool({
+      name: 'gke_clusters_list',
+      title: 'List GKE Kubernetes clusters',
+      description:
+        'List GKE clusters in a project across all locations (location "-") or one region/zone: compact name, location, status, endpoint, Kubernetes version, node count and Autopilot status.',
+      kind: 'read',
+      scopes: GKE_READ_SCOPES,
+      inputSchema: {
+        project_id: projectId,
+        location: z.string().min(1).optional().describe('Region or zone, or omit ("-") for all locations.'),
+      },
+      async handler({ project_id, location }) {
+        const loc = location ?? '-';
+        const res = await call<{
+          clusters?: Array<{
+            name?: string;
+            location?: string;
+            status?: string;
+            endpoint?: string;
+            currentMasterVersion?: string;
+            currentNodeCount?: number;
+            autopilot?: { enabled?: boolean };
+            network?: string;
+            subnetwork?: string;
+          }>;
+          missingZones?: string[];
+        }>({ url: `${CONTAINER_V1}/projects/${enc(project_id)}/locations/${enc(loc)}/clusters` });
+        const clusters = (res.data.clusters ?? []).map((c) => ({
+          name: c.name,
+          location: c.location,
+          status: c.status,
+          endpoint: c.endpoint,
+          master_version: c.currentMasterVersion,
+          node_count: c.currentNodeCount,
+          autopilot: c.autopilot?.enabled ?? false,
+          network: c.network,
+          subnetwork: c.subnetwork,
+        }));
+        return {
+          project_id,
+          location: loc,
+          count: clusters.length,
+          clusters,
+          ...(res.data.missingZones?.length ? { missing_zones: res.data.missingZones } : {}),
+        };
+      },
+    }),
+    defineTool({
+      name: 'gke_cluster_get',
+      title: 'Get GKE Kubernetes cluster details',
+      description:
+        'Read one GKE v1 cluster by full resource name (projects/P/locations/L/clusters/C) or project_id + location + cluster_id: status, endpoint, version, Autopilot and node pools.',
+      kind: 'read',
+      scopes: GKE_READ_SCOPES,
+      inputSchema: {
+        name: z.string().regex(/^projects\/[^/]+\/locations\/[^/]+\/clusters\/[^/]+$/, 'name looks like projects/P/locations/L/clusters/C.').optional(),
+        project_id: projectId.optional(),
+        location: z.string().min(1).optional(),
+        cluster_id: PATH_PART.optional(),
+      },
+      async handler({ name, project_id, location, cluster_id }) {
+        if (name && (project_id || location || cluster_id)) throw new Error('Give name alone, or project_id, location and cluster_id.');
+        const path = name ?? (project_id && location && cluster_id ? `projects/${enc(project_id)}/locations/${enc(location)}/clusters/${enc(cluster_id)}` : undefined);
+        if (!path) throw new Error('gke_cluster_get needs name, or project_id + location + cluster_id.');
+        const c = (
+          await call<{
+            name?: string;
+            location?: string;
+            status?: string;
+            endpoint?: string;
+            currentMasterVersion?: string;
+            currentNodeCount?: number;
+            autopilot?: { enabled?: boolean };
+            nodePools?: Array<{ name?: string; version?: string; status?: string; initialNodeCount?: number; config?: { machineType?: string } }>;
+            createTime?: string;
+          }>({ url: `${CONTAINER_V1}/${path}` })
+        ).data;
+        return {
+          name: c.name,
+          location: c.location,
+          status: c.status,
+          endpoint: c.endpoint,
+          master_version: c.currentMasterVersion,
+          node_count: c.currentNodeCount,
+          autopilot: c.autopilot?.enabled ?? false,
+          node_pools: (c.nodePools ?? []).map((np) => ({
+            name: np.name,
+            version: np.version,
+            status: np.status,
+            initial_node_count: np.initialNodeCount,
+            machine_type: np.config?.machineType,
+          })),
+          create_time: c.createTime,
+        };
       },
     }),
   ];

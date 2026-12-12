@@ -785,6 +785,6 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
   const ordered = [...own];
   const tailAt = ordered.findIndex((t) => t.name === 'cloud_apikey_delete');
   if (tailAt < 0) throw new Error('cloud_apikey_delete must be present to keep the curated tool order stable.');
-  ordered.splice(tailAt, 0, ...cloudReadFamilyTools(call));
+  ordered.splice(tailAt, 0, ...cloudReadFamilyTools(call, cfg.maxResultChars));
   return [...ordered, ...opsTools(call), ...storageTools(cfg, call)];
 }

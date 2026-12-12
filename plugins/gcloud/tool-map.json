@@ -1461,6 +1461,50 @@
     "title": "cloudprofiler.projects.profiles.patch"
   },
   {
+    "name": "mcp__plugin_gcloud_gcloud__cloudrun_service_get",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/run.readonly",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/run",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "Get Cloud Run service details"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__cloudrun_services_list",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/run.readonly",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/run",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "List Cloud Run services"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__compute_instance_get",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/compute.readonly",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/compute",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "Get Compute Engine VM details"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__compute_instances_list",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/compute.readonly",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/compute",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "List Compute Engine VM instances"
+  },
+  {
     "name": "mcp__plugin_gcloud_gcloud__crm_capability_configs_create",
     "kind": "write",
     "scopes": [
@@ -2233,6 +2277,28 @@
       "https://www.googleapis.com/auth/cloud-platform"
     ],
     "title": "Write a Cloud Storage object"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__gke_cluster_get",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/container.read-only",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/container",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "Get GKE Kubernetes cluster details"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__gke_clusters_list",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/container.read-only",
+      "https://www.googleapis.com/auth/cloud-platform.read-only",
+      "https://www.googleapis.com/auth/container",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "List GKE Kubernetes clusters"
   },
   {
     "name": "mcp__plugin_gcloud_gcloud__health",
@@ -3106,6 +3172,24 @@
     ],
     "methodId": "serviceusage.services.list",
     "title": "serviceusage.services.list"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__sql_instance_get",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/sqlservice.admin",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "Get Cloud SQL instance details"
+  },
+  {
+    "name": "mcp__plugin_gcloud_gcloud__sql_instances_list",
+    "kind": "read",
+    "scopes": [
+      "https://www.googleapis.com/auth/sqlservice.admin",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
+    "title": "List Cloud SQL instances"
   },
   {
     "name": "mcp__plugin_gcloud_gcloud__storage_anywhere_caches_disable",

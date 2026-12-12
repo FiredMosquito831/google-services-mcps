@@ -1306,7 +1306,15 @@
           "gcs_read_text",
           "gcs_read_object",
           "gcs_write_text",
-          "storage_objects_delete"
+          "storage_objects_delete",
+          "cloudrun_services_list",
+          "cloudrun_service_get",
+          "compute_instances_list",
+          "compute_instance_get",
+          "sql_instances_list",
+          "sql_instance_get",
+          "gke_clusters_list",
+          "gke_cluster_get"
         ]
       },
       "scopes": [
@@ -1318,6 +1326,10 @@
         "https://www.googleapis.com/auth/cloud-billing.readonly",
         "https://www.googleapis.com/auth/cloud-platform",
         "https://www.googleapis.com/auth/cloud-platform.read-only",
+        "https://www.googleapis.com/auth/compute",
+        "https://www.googleapis.com/auth/compute.readonly",
+        "https://www.googleapis.com/auth/container",
+        "https://www.googleapis.com/auth/container.read-only",
         "https://www.googleapis.com/auth/devstorage.full_control",
         "https://www.googleapis.com/auth/devstorage.read_only",
         "https://www.googleapis.com/auth/devstorage.read_write",
@@ -1325,7 +1337,10 @@
         "https://www.googleapis.com/auth/logging.read",
         "https://www.googleapis.com/auth/monitoring",
         "https://www.googleapis.com/auth/monitoring.read",
-        "https://www.googleapis.com/auth/service.management"
+        "https://www.googleapis.com/auth/run",
+        "https://www.googleapis.com/auth/run.readonly",
+        "https://www.googleapis.com/auth/service.management",
+        "https://www.googleapis.com/auth/sqlservice.admin"
       ],
       "label": "Google Cloud: Google Cloud console APIs: projects, service enablement, API keys, billing, monitoring, storage, BigQuery and IAM, plus the rest of the infrastructure, data, devops, networking, security and governance APIs."
     }

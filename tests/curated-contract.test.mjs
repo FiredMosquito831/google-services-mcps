@@ -179,6 +179,10 @@ const FIXTURE_DOCS = [
   'monitoring.v1',
   'iam.v1',
   'cloudbilling.v1beta',
+  'run.v2',
+  'compute.v1',
+  'sqladmin.v1',
+  'container.v1',
   'analyticsdata.v1alpha',
   'analyticsadmin.v1alpha',
   'firestore.v1',
@@ -868,6 +872,17 @@ const CASES = {
     { args: { group_id: 'group-1', list_skus: true, page_token: 'p1' }, expect: ['cloudbilling.skuGroups.skus.list'] },
     { args: { group_id: 'group-1', sku_id: 'D041-B8A1-6E0B' }, expect: ['cloudbilling.skuGroups.skus.get'] },
   ],
+  cloudrun_services_list: [{ args: { project_id: 'my-project-123', location: 'us-central1', page_size: 10 }, expect: ['run.projects.locations.services.list'] }],
+  cloudrun_service_get: [{ args: { project_id: 'my-project-123', location: 'us-central1', service_id: 'api' }, expect: ['run.projects.locations.services.get'] }],
+  compute_instances_list: [
+    { args: { project_id: 'my-project-123', max_results: 10 }, expect: ['compute.instances.aggregatedList'] },
+    { args: { project_id: 'my-project-123', zone: 'us-central1-a', max_results: 10 }, expect: ['compute.instances.list'] },
+  ],
+  compute_instance_get: [{ args: { project_id: 'my-project-123', zone: 'us-central1-a', instance: 'vm-1' }, expect: ['compute.instances.get'] }],
+  sql_instances_list: [{ args: { project_id: 'my-project-123', max_results: 10 }, expect: ['sql.instances.list'] }],
+  sql_instance_get: [{ args: { project_id: 'my-project-123', instance: 'pg-1' }, expect: ['sql.instances.get'] }],
+  gke_clusters_list: [{ args: { project_id: 'my-project-123', location: 'us-central1' }, expect: ['container.projects.locations.clusters.list'] }],
+  gke_cluster_get: [{ args: { project_id: 'my-project-123', location: 'us-central1', cluster_id: 'c1' }, expect: ['container.projects.locations.clusters.get'] }],
   gcs_read_text: [
     {
       args: { bucket: 'my-bucket', object: 'logs/app.txt', generation: '7', read_offset: 2, max_bytes: 100 },
@@ -1465,7 +1480,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 192, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 200, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

@@ -1313,7 +1313,15 @@
             "gcs_read_text",
             "gcs_read_object",
             "gcs_write_text",
-            "storage_objects_delete"
+            "storage_objects_delete",
+            "cloudrun_services_list",
+            "cloudrun_service_get",
+            "compute_instances_list",
+            "compute_instance_get",
+            "sql_instances_list",
+            "sql_instance_get",
+            "gke_clusters_list",
+            "gke_cluster_get"
           ],
           "matches": {
             "cloud_projects_search": [
@@ -1524,7 +1532,15 @@
             ],
             "storage_objects_delete": [
               "delete_object"
-            ]
+            ],
+            "cloudrun_services_list": [],
+            "cloudrun_service_get": [],
+            "compute_instances_list": [],
+            "compute_instance_get": [],
+            "sql_instances_list": [],
+            "sql_instance_get": [],
+            "gke_clusters_list": [],
+            "gke_cluster_get": []
           },
           "notes": {
             "cloud_project_iam_policy": "Google's IAM server reads deny policies and roles, not who holds a role on a project. Kept because that is the first IAM question; Resource Manager's getIamPolicy, a read.",
@@ -1545,7 +1561,15 @@
             "logging_views": "Curated Logging v2 read matching Google's list_views and get_view. Compact view rows with next_page_token on lists; only page_token is accepted because no source here reports a pageSize maximum. Anything else needs the gateway (api_call) in the all toolset.",
             "monitoring_query_promql": "Also runs instant queries (Prometheus /query) when no range is given. Our kind is read, as Google marks query_range; since 1.24.5 the gateway's Prometheus POST queries (query, query_range, query_exemplars, series, labels) are reads too (config/tool-kinds.json).",
             "gcs_read_text": "Google's read_text is deprecated in favour of read_object; kept for text, decoded with the object's charset.",
-            "gcs_write_text": "Unlike Google's write_text it does not replace an existing object unless overwrite is true (ifGenerationMatch=0). It also uploads a local file (local_path)."
+            "gcs_write_text": "Unlike Google's write_text it does not replace an existing object unless overwrite is true (ifGenerationMatch=0). It also uploads a local file (local_path).",
+            "cloudrun_services_list": "Curated Cloud Run v2 read returning compact service URLs, ingress, latest revision and timestamps across all regions or one location.",
+            "cloudrun_service_get": "Curated Cloud Run v2 read returning traffic splits, container images, ports, scaling and conditions.",
+            "compute_instances_list": "Curated Compute Engine v1 read listing VM instances across all zones or one zone with machine type, status and IPs.",
+            "compute_instance_get": "Curated Compute Engine v1 read returning VM network interfaces, disks, service accounts and labels.",
+            "sql_instances_list": "Curated Cloud SQL v1 read listing instances with database version, tier, state and connectionName (needs sqlservice.admin or cloud-platform).",
+            "sql_instance_get": "Curated Cloud SQL v1 read returning instance configuration, IPs, availability and backup state (needs sqlservice.admin or cloud-platform).",
+            "gke_clusters_list": "Curated GKE container v1 read listing Kubernetes clusters with version, node count, endpoint and Autopilot status.",
+            "gke_cluster_get": "Curated GKE container v1 read returning cluster status, node pools and machine types."
           }
         }
       },

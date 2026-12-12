@@ -32,10 +32,9 @@ Only if the chat tools fail, the same steps in a terminal: `node "${CLAUDE_PLUGI
 2. `bq_table_get` for the schema, or `bq_table_preview` for a few rows.
 3. `bq_query_read` runs one SELECT (dry run first, capped by max_bytes_billed). `bq_job_get` with page_token or start_index reads more rows of the same job.
 
-### 3. Read logs and metrics
+### 3. Read logs, metrics and infrastructure
 
-1. `logging_entries_list` with project_id and a filter or severity (the default window is the last day).
-2. `monitoring_query_promql` for a metric; `monitoring_dashboards_list` for the dashboards.
+1. `logging_entries_list` with project_id and a filter or severity (default last day); `monitoring_query_promql` for metrics; `cloudrun_services_list`, `compute_instances_list`, `sql_instances_list`, and `gke_clusters_list` for Cloud Run, VMs, Cloud SQL and GKE.
 
 ### 4. Cloud Storage
 
@@ -66,7 +65,7 @@ Reads never ask for approval. Tools that change or delete data are listed only w
 
 ## Tools
 
-The `gcloud` MCP server lists up to 400 tools with the `all` toolset: 204 read, 133 write, 62 destructive and 1 dynamic (decided per call), counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 66 of them plus the runtime tools. The gateway APIs below are reached through `api_search` (find a method), `api_describe` (its parameters) and `api_call` (run it).
+The `gcloud` MCP server lists up to 408 tools with the `all` toolset: 212 read, 133 write, 62 destructive and 1 dynamic (decided per call), counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 74 of them plus the runtime tools. The gateway APIs below are reached through `api_search` (find a method), `api_describe` (its parameters) and `api_call` (run it).
 
 ## APIs
 

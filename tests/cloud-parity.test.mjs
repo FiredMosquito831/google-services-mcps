@@ -71,6 +71,14 @@ const FAMILY_TOOLS = [
   'billing_account_sku_groups',
   'billing_account_skus',
   'billing_sku_groups',
+  'cloudrun_services_list',
+  'cloudrun_service_get',
+  'compute_instances_list',
+  'compute_instance_get',
+  'sql_instances_list',
+  'sql_instance_get',
+  'gke_clusters_list',
+  'gke_cluster_get',
 ];
 
 const NEW_TOOLS = [
@@ -768,4 +776,52 @@ test('cloud_project_iam_policy asks for policy version 3, so a conditional bindi
   reset(() => plain);
   assert.deepEqual(await run('cloud_project_iam_policy', { project_id: 'my-project-123' }), plain);
   assert.deepEqual(calls[0].body, { options: { requestedPolicyVersion: 3 } });
+});
+
+test('gcloud infra curated reads: Cloud Run, Compute Engine, Cloud SQL and GKE shape compact outputs cleanly', async () => {
+  reset((call) => {
+    if (call.url.includes('run.googleapis.com')) {
+      return call.url.endsWith('/services')
+        ? { services: [{ name: 'projects/p1/locations/us-central1/services/api', uri: 'https://api.run.app', ingress: 'INGRESS_TRAFFIC_ALL', latestReadyRevision: 'projects/p1/locations/us-central1/services/api/revisions/api-0001' }] }
+        : { name: 'projects/p1/locations/us-central1/services/api', uri: 'https://api.run.app', trafficStatuses: [{ revision: 'projects/p1/locations/us-central1/services/api/revisions/api-0001', percent: 100 }], template: { containers: [{ image: 'gcr.io/p1/api:1', ports: [{ containerPort: 8080 }] }] } };
+    }
+    if (call.url.includes('compute.googleapis.com')) {
+      return call.url.includes('/aggregated/instances')
+        ? { items: { 'zones/us-central1-a': { instances: [{ id: '1', name: 'vm-1', zone: 'projects/p1/zones/us-central1-a', machineType: 'zones/us-central1-a/machineTypes/e2-micro', status: 'RUNNING', networkInterfaces: [{ networkIP: '10.0.0.2', accessConfigs: [{ natIP: '34.1.2.3' }] }] }] } } }
+        : call.url.endsWith('/instances')
+          ? { items: [{ id: '1', name: 'vm-1', status: 'RUNNING' }] }
+          : { id: '1', name: 'vm-1', status: 'RUNNING', networkInterfaces: [{ network: 'global/networks/default', networkIP: '10.0.0.2' }] };
+    }
+    if (call.url.includes('sqladmin.googleapis.com')) {
+      return call.url.endsWith('/instances')
+        ? { items: [{ name: 'pg-1', databaseVersion: 'POSTGRES_16', region: 'us-central1', state: 'RUNNABLE', connectionName: 'p1:us-central1:pg-1', settings: { tier: 'db-custom-2-8192' } }] }
+        : { name: 'pg-1', databaseVersion: 'POSTGRES_16', state: 'RUNNABLE', settings: { tier: 'db-custom-2-8192', availabilityType: 'ZONAL', backupConfiguration: { enabled: true } } };
+    }
+    if (call.url.includes('container.googleapis.com')) {
+      return call.url.endsWith('/clusters')
+        ? { clusters: [{ name: 'c1', location: 'us-central1', status: 'RUNNING', currentMasterVersion: '1.30.5', currentNodeCount: 3, autopilot: { enabled: true } }] }
+        : { name: 'c1', location: 'us-central1', status: 'RUNNING', nodePools: [{ name: 'default-pool', version: '1.30.5', initialNodeCount: 3, config: { machineType: 'e2-standard-4' } }] };
+    }
+    return {};
+  });
+
+  const runList = await run('cloudrun_services_list', { project_id: 'my-project-123' });
+  assert.equal(runList.services[0].id, 'api');
+  const runGet = await run('cloudrun_service_get', { project_id: 'my-project-123', location: 'us-central1', service_id: 'api' });
+  assert.equal(runGet.containers[0].image, 'gcr.io/p1/api:1');
+
+  const vmAgg = await run('compute_instances_list', { project_id: 'my-project-123' });
+  assert.deepEqual(vmAgg.instances[0].external_ips, ['34.1.2.3']);
+  const vmGet = await run('compute_instance_get', { project_id: 'my-project-123', zone: 'us-central1-a', instance: 'vm-1' });
+  assert.equal(vmGet.status, 'RUNNING');
+
+  const sqlList = await run('sql_instances_list', { project_id: 'my-project-123' });
+  assert.equal(sqlList.instances[0].connection_name, 'p1:us-central1:pg-1');
+  const sqlGet = await run('sql_instance_get', { project_id: 'my-project-123', instance: 'pg-1' });
+  assert.equal(sqlGet.settings.backup_enabled, true);
+
+  const gkeList = await run('gke_clusters_list', { project_id: 'my-project-123' });
+  assert.equal(gkeList.clusters[0].autopilot, true);
+  const gkeGet = await run('gke_cluster_get', { project_id: 'my-project-123', location: 'us-central1', cluster_id: 'c1' });
+  assert.equal(gkeGet.node_pools[0].machine_type, 'e2-standard-4');
 });

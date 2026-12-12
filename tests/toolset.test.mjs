@@ -523,7 +523,7 @@ test('the gdrive google list covers the 20 tools of Google\'s Drive, Docs, Sheet
 
 test("the gcloud google list covers the tools of Google's Cloud MCP servers for its APIs, without a shell command", () => {
   const google = readJson('config', 'products.json').products.gcloud.toolsets.google;
-  assert.equal(google.tools.length, 66);
+  assert.equal(google.tools.length, 74);
   assert.equal(google.source.length, 8);
   const official = new Set(Object.values(google.matches).flat());
   const expected = {

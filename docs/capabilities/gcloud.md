@@ -4,11 +4,11 @@ Google Cloud console APIs: projects, service enablement, API keys, billing, moni
 
 - Plugin: `gcloud`, MCP server: `gcloud`, login: Desktop OAuth client, then `login cloud`
 - Install: `claude plugin install gcloud@google-services-mcps`
-- Tools: 400 total. Curated 46, per-method 350, gateway 3. Read 204, write 133, destructive 62, dynamic 1.
+- Tools: 408 total. Curated 54, per-method 350, gateway 3. Read 212, write 133, destructive 62, dynamic 1.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 400, google 73, curated 49 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 408, google 81, curated 57 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -16,7 +16,7 @@ The tool map (`plugins/<id>/tool-map.json`) also lists these, so the consent hoo
 
 - Sign-in tools of other sign-in kinds: `auth_setup_admin`, `auth_setup_service_account`.
 
-## Toolset google (66)
+## Toolset google (74)
 
 The tools that match Google's official MCP server for this product (https://docs.cloud.google.com/resource-manager/reference/mcp, https://docs.cloud.google.com/api-keys/docs/reference/mcp, https://docs.cloud.google.com/bigquery/docs/reference/mcp, https://docs.cloud.google.com/billing/docs/reference/mcp, https://docs.cloud.google.com/iam/docs/reference/mcp, https://docs.cloud.google.com/logging/docs/reference/v2_mcp/mcp, https://docs.cloud.google.com/monitoring/api/ref_v3_mcp/mcp, https://docs.cloud.google.com/storage/docs/reference/mcp).
 
@@ -88,8 +88,16 @@ The tools that match Google's official MCP server for this product (https://docs
 | `gcs_read_object` | `read_object` |  |
 | `gcs_write_text` | `write_text` | Unlike Google's write_text it does not replace an existing object unless overwrite is true (ifGenerationMatch=0). It also uploads a local file (local_path). |
 | `storage_objects_delete` | `delete_object` |  |
+| `cloudrun_services_list` | (none) | Curated Cloud Run v2 read returning compact service URLs, ingress, latest revision and timestamps across all regions or one location. |
+| `cloudrun_service_get` | (none) | Curated Cloud Run v2 read returning traffic splits, container images, ports, scaling and conditions. |
+| `compute_instances_list` | (none) | Curated Compute Engine v1 read listing VM instances across all zones or one zone with machine type, status and IPs. |
+| `compute_instance_get` | (none) | Curated Compute Engine v1 read returning VM network interfaces, disks, service accounts and labels. |
+| `sql_instances_list` | (none) | Curated Cloud SQL v1 read listing instances with database version, tier, state and connectionName (needs sqlservice.admin or cloud-platform). |
+| `sql_instance_get` | (none) | Curated Cloud SQL v1 read returning instance configuration, IPs, availability and backup state (needs sqlservice.admin or cloud-platform). |
+| `gke_clusters_list` | (none) | Curated GKE container v1 read listing Kubernetes clusters with version, node count, endpoint and Autopilot status. |
+| `gke_cluster_get` | (none) | Curated GKE container v1 read returning cluster status, node pools and machine types. |
 
-## Curated tools (46)
+## Curated tools (54)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -124,9 +132,15 @@ The tools that match Google's official MCP server for this product (https://docs
 | `cloud_service_disable` | destructive | Disable API | cloud-platform, service.management |
 | `cloud_service_enable` | write | Enable API | cloud-platform, service.management |
 | `cloud_services_list` | read | List APIs on a project | cloud-platform, cloud-platform.read-only |
+| `cloudrun_service_get` | read | Get Cloud Run service details | run.readonly, cloud-platform.read-only, +2 more |
+| `cloudrun_services_list` | read | List Cloud Run services | run.readonly, cloud-platform.read-only, +2 more |
+| `compute_instance_get` | read | Get Compute Engine VM details | compute.readonly, cloud-platform.read-only, +2 more |
+| `compute_instances_list` | read | List Compute Engine VM instances | compute.readonly, cloud-platform.read-only, +2 more |
 | `gcs_read_object` | read | Read a Cloud Storage object as base64 | devstorage.read_only, cloud-platform.read-only, +3 more |
 | `gcs_read_text` | read | Read a Cloud Storage object as text | devstorage.read_only, cloud-platform.read-only, +3 more |
 | `gcs_write_text` | write | Write a Cloud Storage object | devstorage.read_write, devstorage.full_control, +1 more |
+| `gke_cluster_get` | read | Get GKE Kubernetes cluster details | container.read-only, cloud-platform.read-only, +2 more |
+| `gke_clusters_list` | read | List GKE Kubernetes clusters | container.read-only, cloud-platform.read-only, +2 more |
 | `health` | read | Server health | (none) |
 | `iam_role_get` | read | Get an IAM role | cloud-platform |
 | `iam_roles_list` | read | List IAM roles | cloud-platform |
@@ -139,6 +153,8 @@ The tools that match Google's official MCP server for this product (https://docs
 | `monitoring_query_promql` | read | Query Cloud Monitoring with PromQL | monitoring.read, monitoring, +1 more |
 | `project_enable_missing` | write | Enable the APIs the MCPs need | cloud-platform, service.management |
 | `project_readiness` | read | Check a project for the MCPs | cloud-platform, cloud-platform.read-only |
+| `sql_instance_get` | read | Get Cloud SQL instance details | sqlservice.admin, cloud-platform |
+| `sql_instances_list` | read | List Cloud SQL instances | sqlservice.admin, cloud-platform |
 
 ## Per-method tools (350)
 
