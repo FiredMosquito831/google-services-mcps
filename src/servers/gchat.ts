@@ -14,14 +14,18 @@
  * Auth: OAuth user token from `gsm login workspace-user`.
  */
 import { randomUUID } from 'node:crypto';
+import { basename } from 'node:path';
 import { z } from 'zod';
 import type { RuntimeConfig } from '../core/config.js';
 import { getAuthClient, googleScopes } from '../core/auth.js';
 import { defineTool, type PreparedAction, type ToolDef } from '../core/tools.js';
 import { APPROVAL_STRING_LIMIT } from '../core/policy.js';
 import { makeCloudCall, statusOf, type CloudCall } from './cloud-http.js';
+import { checkLocalFile, mimeTypeOf, multipartRelatedStream, protectedPaths, sha256Of } from './local-files.js';
 
 const CHAT = 'https://chat.googleapis.com/v1';
+const CHAT_UPLOAD = 'https://chat.googleapis.com/upload/v1';
+const CHAT_UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
 
 const SPACES_READ = googleScopes('chat.spaces', 'chat.spaces.readonly');
 const MESSAGES_READ = googleScopes('chat.messages', 'chat.messages.readonly');
@@ -248,11 +252,26 @@ export function listFilter(startTime: string | undefined, endTime: string | unde
 
 // ---------- Send ----------
 
+interface AttachmentRefInput {
+  resource_name?: string;
+  attachment_upload_token?: string;
+}
+
 interface SendPlan extends PreparedAction {
   space: string;
   thread?: string;
   text: string;
   format: TextFormat;
+  attachments?: Array<{ attachmentDataRef: { resourceName?: string; attachmentUploadToken?: string } }>;
+}
+
+interface UploadPlan extends PreparedAction {
+  space: string;
+  localPath: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
 }
 
 const excerpt = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}...` : text);
@@ -286,12 +305,31 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
   // The account is chosen per call (see account-context.ts), so the client is not cached here.
   const call: CloudCall = makeCloudCall(() => getAuthClient('workspace-user', cfg));
 
-  const planSend = async (args: { conversation_id: string; text: string; thread_id?: string; format?: TextFormat }): Promise<SendPlan> => {
+  const planSend = async (args: {
+    conversation_id: string;
+    text: string;
+    thread_id?: string;
+    format?: TextFormat;
+    attachments?: AttachmentRefInput[];
+  }): Promise<SendPlan> => {
     const space = spaceNameOf(args.conversation_id);
     const thread = args.thread_id !== undefined ? threadNameOf(args.thread_id, space) : undefined;
     if (!args.text.trim()) throw new Error('text is empty; there is nothing to send.');
     const bytes = Buffer.byteLength(args.text, 'utf8');
     if (bytes > CHAT_MESSAGE_MAX_BYTES) throw new Error(`text is ${bytes} bytes; Google Chat takes at most ${CHAT_MESSAGE_MAX_BYTES} bytes in one message. Shorten it or send it in parts.`);
+    const mappedAttachments = args.attachments?.length
+      ? args.attachments.map((a, idx) => {
+          if (!a.resource_name && !a.attachment_upload_token) {
+            throw new Error(`attachments[${idx}] needs resource_name or attachment_upload_token from chat_upload_attachment.`);
+          }
+          return {
+            attachmentDataRef: {
+              ...(a.resource_name ? { resourceName: a.resource_name } : {}),
+              ...(a.attachment_upload_token ? { attachmentUploadToken: a.attachment_upload_token } : {}),
+            },
+          };
+        })
+      : undefined;
     // The conversation's name, for the approval. A sign-in without a spaces scope cannot read it; the id is shown then.
     let space_info: ChatSpace | undefined;
     try {
@@ -309,6 +347,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       thread,
       text: args.text,
       format: fmt,
+      ...(mappedAttachments ? { attachments: mappedAttachments } : {}),
       preview: {
         conversation_id: space,
         conversation: space_info?.displayName ?? (space_info?.spaceType === 'DIRECT_MESSAGE' ? 'a direct message' : space_info?.spaceType === 'GROUP_CHAT' ? 'a group chat' : '(name not readable with this sign-in)'),
@@ -316,10 +355,38 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         ...(people ? { people } : {}),
         ...(thread ? { thread_id: thread } : { thread: 'a new thread' }),
         format: fmt,
+        ...(mappedAttachments ? { attachment_count: mappedAttachments.length } : {}),
         effect: 'Posts this message in the conversation as you. It cannot be unsent from here.',
         text_chars: args.text.length,
         // The text last, so the approval's own limit can only shorten its end.
         text: excerpt(args.text, CHAT_APPROVAL_TEXT_CHARS),
+      },
+    };
+  };
+
+  const planUpload = async (args: { conversation_id: string; file_path: string; filename?: string }): Promise<UploadPlan> => {
+    const space = spaceNameOf(args.conversation_id);
+    const file = checkLocalFile(args.file_path, protectedPaths(cfg), 'Attachment');
+    if (file.size > CHAT_UPLOAD_MAX_BYTES) {
+      throw new Error(`Attachment "${args.file_path}" is ${file.size} bytes, exceeding Chat's ${CHAT_UPLOAD_MAX_BYTES}-byte limit.`);
+    }
+    const filename = args.filename?.trim() || basename(file.path);
+    const mimeType = mimeTypeOf(file.path);
+    const sha256 = await sha256Of(file.path);
+    return {
+      space,
+      localPath: file.path,
+      filename,
+      mimeType,
+      sizeBytes: file.size,
+      sha256,
+      preview: {
+        conversation_id: space,
+        filename,
+        file_path: file.path,
+        mime_type: mimeType,
+        size_bytes: file.size,
+        sha256,
       },
     };
   };
@@ -573,6 +640,16 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           .describe(
             'A unique id for this send (a random UUID is recommended), so a retry of the same call posts one message, not two: Google answers with the message it already created (spaces.messages.create requestId). Leave it out and the server makes one for this call.',
           ),
+        attachments: z
+          .array(
+            z.object({
+              resource_name: z.string().min(1).optional(),
+              attachment_upload_token: z.string().min(1).optional(),
+            }),
+          )
+          .max(10)
+          .optional()
+          .describe('Optional attachment_data_ref objects returned by chat_upload_attachment.'),
       },
       async prepare(args) {
         return planSend(args);
@@ -590,9 +667,46 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
             text: plan.text,
             ...(plan.format === 'markdown' ? { markupSyntax: 'MARKUP_SYNTAX_MARKDOWN' } : {}),
             ...(plan.thread ? { thread: { name: plan.thread } } : {}),
+            ...(plan.attachments ? { attachment: plan.attachments } : {}),
           },
         });
         return { sent: true, request_id: requestId, ...messageSummary(res.data, 'chat', CHAT_PREVIEW_CHARS) };
+      },
+    }),
+    defineTool({
+      name: 'chat_upload_attachment',
+      title: 'Upload a file attachment to Google Chat',
+      description:
+        "Upload a local file (up to 200 MB) to a Google Chat space via media.upload, returning attachment_data_ref for chat_send_message (extends Google's Chat MCP server). Refuses paths inside protected sign-in folders and shows SHA-256 and byte size in approval.",
+      kind: 'write',
+      scopes: MESSAGES_CREATE,
+      inputSchema: {
+        conversation_id: conversationId,
+        file_path: z.string().min(1).describe('Full local path of the file to upload.'),
+        filename: z.string().min(1).optional().describe('Override filename in Chat (defaults to local basename).'),
+      },
+      async prepare(args) {
+        return planUpload(args);
+      },
+      async handler(args, _ctx, prepared) {
+        const plan = (prepared as UploadPlan | undefined) ?? (await planUpload(args));
+        const boundary = `gsm-chat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const body = multipartRelatedStream({ filename: plan.filename }, plan.localPath, plan.mimeType, boundary);
+        const res = await call<{ attachmentDataRef?: { resourceName?: string; attachmentUploadToken?: string } }>({
+          url: `${CHAT_UPLOAD}/${plan.space}/attachments:upload`,
+          method: 'POST',
+          query: { uploadType: 'multipart' },
+          headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body,
+        });
+        return {
+          conversation_id: plan.space,
+          filename: plan.filename,
+          mime_type: plan.mimeType,
+          size_bytes: plan.sizeBytes,
+          sha256: plan.sha256,
+          attachment_data_ref: res.data.attachmentDataRef,
+        };
       },
     }),
     defineTool({

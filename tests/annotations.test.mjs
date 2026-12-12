@@ -129,6 +129,7 @@ const CURATED_IDEMPOTENT = [
   'cloud_project_delete',
   'gmail_label',
   'gmail_unlabel',
+  'gmail_update_draft',
   'sc_site_add',
   'sc_site_delete',
   'sc_sitemap_delete',

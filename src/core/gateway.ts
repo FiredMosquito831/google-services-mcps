@@ -140,7 +140,7 @@ const SECRET_TEXT: RegExp[] = [
 
 const searchShape = {
   query: z.string().min(1).max(200).describe('Text to find in the method id, HTTP path, API name or API title. Case-insensitive.'),
-  api: z.string().min(1).max(100).optional().describe('Restrict to one API by name, for example "gmail".'),
+  api: z.string().min(1).max(100).optional().describe('Restrict to one gateway API by name (call api_search without "api" first to list them).'),
   kind: z
     .enum(['read', 'write', 'destructive', 'dynamic'])
     .optional()
@@ -149,12 +149,12 @@ const searchShape = {
 };
 
 const describeShape = {
-  method: z.string().min(1).max(300).describe('Full method id, for example "gmail.users.messages.send".'),
+  method: z.string().min(1).max(300).describe('Full gateway method id returned by api_search.'),
 };
 
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
 const callShape = {
-  method: z.string().min(1).max(300).describe('Full method id, for example "gmail.users.messages.list".'),
+  method: z.string().min(1).max(300).describe('Full gateway method id returned by api_search.'),
   pathParams: z
     .record(z.string(), z.string())
     .optional()
@@ -369,10 +369,30 @@ function createCore(input: GatewayInput): Core {
   };
 }
 
+const CURATED_METHOD_HINTS: Readonly<Record<string, string>> = {
+  'gmail.users.messages.send': 'gmail_send or gmail_reply',
+  'gmail.users.drafts.create': 'gmail_create_draft',
+  'gmail.users.drafts.update': 'gmail_update_draft',
+  'gmail.users.drafts.send': 'gmail_send_draft',
+  'drive.files.create': 'drive_create_file',
+  'drive.files.update': 'drive_update_file',
+  'drive.files.copy': 'drive_copy_file',
+  'chat.media.upload': 'chat_upload_attachment',
+  'youtube.videos.insert': 'youtube_upload_video',
+  'youtube.thumbnails.set': 'youtube_set_thumbnail',
+  'androidpublisher.edits.bundles.upload': 'androidpub_upload_bundle',
+  'bigquery.jobs.insert': 'bq_query',
+  'storage.objects.insert': 'gcs_write_text',
+};
+
 function resolveMethod(core: Core, id: string): IndexEntry {
   const entry = core.index().byId.get(id);
   if (!entry) {
-    throw new Error(`Method "${id}" is not in product "${core.input.product}". This product's APIs: ${apiList(core.index())}.`);
+    const curated = CURATED_METHOD_HINTS[id];
+    const hint = curated
+      ? ` Use the curated MCP tool ${curated} instead (if it is not listed, check allow_writes, toolset, and readwrite scopes).`
+      : ` Gateway api_call only serves the APIs above; generated/curated APIs expose direct MCP tools (check api_methods or resource://${core.input.product}/tools-index).`;
+    throw new Error(`Method "${id}" is not in product "${core.input.product}". This product's APIs: ${apiList(core.index())}.${hint}`);
   }
   return entry;
 }

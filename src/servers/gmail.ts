@@ -1,7 +1,7 @@
 /**
  * Curated Gmail tools (gmail_*), served by the gmail server.
  * Read: search, search threads, get message, get thread, get attachment, labels, list drafts.
- * Write: create draft, create label, label, unlabel, untrash.
+ * Write: create draft, update draft, create label, label, unlabel, untrash.
  * Destructive (they ask first): send draft, send, reply (sending cannot be undone), trash.
  *
  * Auth: OAuth user token from `gsm login workspace-user`. The MIME and decoding rules are in gmail-mime.ts.
@@ -643,6 +643,74 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
     };
   }
 
+  const draftInputShape = {
+    to: z.array(z.string()).optional().describe('Recipient addresses. At least one, unless reply_to_message_id is given (then the default is who a reply goes to).'),
+    subject: z.string().optional().describe('Required unless reply_to_message_id is given (then the default is "Re: " and the original subject).'),
+    body: z.string().optional().describe('Plain text body'),
+    body_html: z.string().optional().describe('HTML body. With body, the draft has both (multipart/alternative).'),
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
+    reply_to_message_id: z.string().optional().describe('Make the draft a reply to this message (an id from gmail_search or gmail_get_message). Reading it needs a gmail.modify or full login.'),
+    quote_original: z.boolean().optional().describe('With reply_to_message_id: quote the original message under the body. Default false.'),
+    attachments: fileList,
+  };
+
+  async function prepareDraft(
+    args: {
+      to?: string[];
+      subject?: string;
+      body?: string;
+      body_html?: string;
+      cc?: string[];
+      bcc?: string[];
+      reply_to_message_id?: string;
+      quote_original?: boolean;
+      attachments?: string[];
+    },
+    toolName: string,
+    actionNote: string,
+  ) {
+    const api = await gmailApi();
+    let original: Original | undefined;
+    let recipients = addresses(args.to, 'to');
+    if (args.reply_to_message_id) {
+      original = await readOriginal(api, args.reply_to_message_id, args.quote_original === true);
+      if (!recipients.length) recipients = replyRecipients(original, await myAddress(api), false).to;
+    }
+    if (!recipients.length) throw new Error(`${toolName} needs at least one recipient in "to".`);
+    if (args.subject === undefined && !original) throw new Error(`${toolName} needs a subject.`);
+    const files = readLocalFiles(args.attachments, cfg, textBytes({ text: args.body, html: args.body_html }));
+    const plan = planOutgoing(
+      {
+        to: recipients,
+        cc: addresses(args.cc, 'cc'),
+        bcc: addresses(args.bcc, 'bcc'),
+        subject: args.subject !== undefined ? singleLine(args.subject, 'subject') : replySubject(original?.subject),
+        // A draft with neither body has an empty plain text body, as before.
+        text: args.body ?? (args.body_html === undefined ? '' : undefined),
+        html: args.body_html,
+        files,
+        reply: original,
+        quoted: args.quote_original === true && original !== undefined,
+      },
+      actionNote,
+    );
+    return { api, recipients, original, files, plan, req: messageRequest(plan) };
+  }
+
+  const draftResult = (
+    res: gmail_v1.Schema$Draft,
+    built: Awaited<ReturnType<typeof prepareDraft>>,
+  ) => ({
+    draft_id: res.id,
+    message_id: res.message?.id,
+    thread_id: res.message?.threadId,
+    to: built.recipients,
+    subject: built.plan.composed.subject,
+    ...(built.original ? { in_reply_to: built.original.id } : {}),
+    ...(built.files.length ? { attachments: built.files.map((f) => ({ name: f.filename, size_bytes: f.data.length })) } : {}),
+  });
+
   return [
     // ---- read ----
     defineTool({
@@ -868,54 +936,39 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         "Save an email as a draft (matches create_draft in Google's Gmail MCP server). Plain text, HTML or both, and attachments from local files. With reply_to_message_id the draft is a reply in that message's thread (threadId, In-Reply-To and References set; to defaults to the sender, subject to \"Re: \" and the original subject). Does not send it; use gmail_send_draft for that.",
       kind: 'write',
       scopes: googleScopes('https://mail.google.com/', 'gmail.compose', 'gmail.modify'),
-      inputSchema: {
-        to: z.array(z.string()).optional().describe('Recipient addresses. At least one, unless reply_to_message_id is given (then the default is who a reply goes to).'),
-        subject: z.string().optional().describe('Required unless reply_to_message_id is given (then the default is "Re: " and the original subject).'),
-        body: z.string().optional().describe('Plain text body'),
-        body_html: z.string().optional().describe('HTML body. With body, the draft has both (multipart/alternative).'),
-        cc: z.array(z.string()).optional(),
-        bcc: z.array(z.string()).optional(),
-        reply_to_message_id: z.string().optional().describe('Make the draft a reply to this message (an id from gmail_search or gmail_get_message). Reading it needs a gmail.modify or full login.'),
-        quote_original: z.boolean().optional().describe('With reply_to_message_id: quote the original message under the body. Default false.'),
-        attachments: fileList,
+      inputSchema: draftInputShape,
+      async handler(args) {
+        const built = await prepareDraft(args, 'gmail_create_draft', 'Saves this email as a draft. Nothing is sent.');
+        const res = await built.api.users.drafts.create({
+          userId: ME,
+          requestBody: { message: built.req.requestBody },
+          ...(built.req.media ? { media: built.req.media } : {}),
+        });
+        return draftResult(res.data, built);
       },
-      async handler({ to, subject, body, body_html, cc, bcc, reply_to_message_id, quote_original, attachments }) {
-        const api = await gmailApi();
-        let original: Original | undefined;
-        let recipients = addresses(to, 'to');
-        if (reply_to_message_id) {
-          original = await readOriginal(api, reply_to_message_id, quote_original === true);
-          if (!recipients.length) recipients = replyRecipients(original, await myAddress(api), false).to;
-        }
-        if (!recipients.length) throw new Error('gmail_create_draft needs at least one recipient in "to".');
-        if (subject === undefined && !original) throw new Error('gmail_create_draft needs a subject.');
-        const files = readLocalFiles(attachments, cfg, textBytes({ text: body, html: body_html }));
-        const plan = planOutgoing(
-          {
-            to: recipients,
-            cc: addresses(cc, 'cc'),
-            bcc: addresses(bcc, 'bcc'),
-            subject: subject !== undefined ? singleLine(subject, 'subject') : replySubject(original?.subject),
-            // A draft with neither body has an empty plain text body, as before.
-            text: body ?? (body_html === undefined ? '' : undefined),
-            html: body_html,
-            files,
-            reply: original,
-            quoted: quote_original === true && original !== undefined,
-          },
-          'Saves this email as a draft. Nothing is sent.',
-        );
-        const req = messageRequest(plan);
-        const res = await api.users.drafts.create({ userId: ME, requestBody: { message: req.requestBody }, ...(req.media ? { media: req.media } : {}) });
-        return {
-          draft_id: res.data.id,
-          message_id: res.data.message?.id,
-          thread_id: res.data.message?.threadId,
-          to: recipients,
-          subject: plan.composed.subject,
-          ...(original ? { in_reply_to: original.id } : {}),
-          ...(files.length ? { attachments: files.map((f) => ({ name: f.filename, size_bytes: f.data.length })) } : {}),
-        };
+    }),
+    defineTool({
+      name: 'gmail_update_draft',
+      title: 'Update Gmail draft',
+      description:
+        'Replace the content of an existing Gmail draft by draft_id (drafts.update: supports text, HTML, attachments, or threading via reply_to_message_id). Nothing is sent; use gmail_send_draft to send.',
+      kind: 'write',
+      idempotent: true,
+      scopes: googleScopes('https://mail.google.com/', 'gmail.compose', 'gmail.modify'),
+      inputSchema: {
+        draft_id: z.string().min(1).describe('Existing draft ID (from gmail_list_drafts or gmail_create_draft).'),
+        ...draftInputShape,
+      },
+      async handler({ draft_id, ...rest }) {
+        if (!draft_id.trim()) throw new Error('gmail_update_draft needs a draft_id.');
+        const built = await prepareDraft(rest, 'gmail_update_draft', 'Replaces this draft content. Nothing is sent.');
+        const res = await built.api.users.drafts.update({
+          userId: ME,
+          id: draft_id.trim(),
+          requestBody: { message: built.req.requestBody },
+          ...(built.req.media ? { media: built.req.media } : {}),
+        });
+        return draftResult(res.data, built);
       },
     }),
 
@@ -1049,7 +1102,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       description:
         "Send a new email now: plain text, HTML or both, with attachments from local files. Sending cannot be undone, so it asks first and the approval shows the recipients, subject, attachment names and sizes and the start of the body. Google's Gmail MCP server has no send tool; its create_draft is gmail_create_draft here. To answer a message in its thread, use gmail_reply.",
       kind: 'destructive',
-      scopes: googleScopes('https://mail.google.com/', 'gmail.compose', 'gmail.modify'),
+      scopes: googleScopes('https://mail.google.com/', 'gmail.compose', 'gmail.modify', 'gmail.send'),
       inputSchema: {
         to: z.array(z.string()).describe('Recipients: "a@example.com" or "Name <a@example.com>".'),
         cc: z.array(z.string()).optional(),

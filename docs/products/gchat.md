@@ -34,7 +34,7 @@ Start with `--profile readonly`. Posting and changes need a `readwrite` login an
 | Area | Tools | Safety | What it does |
 |---|---|---|---|
 | Conversations and messages (short answers) | `chat_search_conversations`, `chat_list_messages`, `chat_search_messages`, `chat_list_members`, `chat_get_notification_settings` | read | Find a conversation by name or people, read or search messages in Markdown, list members, read your notification setting for a conversation |
-| | `chat_send_message`, `chat_mark_read`, `chat_mark_unread`, `chat_update_notification_settings` | write | Post as you (the approval shows the space and the text), change your read state or your notification setting |
+| | `chat_send_message`, `chat_upload_attachment`, `chat_mark_read`, `chat_mark_unread`, `chat_update_notification_settings` | write | Post as you (with optional uploaded file attachments; the approval shows the space and the text), upload attachments, change your read state or your notification setting |
 | Messages | `chat_spaces_messages_create`, `chat_spaces_messages_update`, list and get | write, read | Post, edit and read messages |
 | | `chat_spaces_messages_delete` | destructive | Delete a message |
 | Spaces | list, get, search, create, update | read, write | Find spaces, read them, create or change them |

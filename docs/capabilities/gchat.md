@@ -4,11 +4,11 @@ Google Chat spaces, messages and members, plus Workspace Events subscriptions.
 
 - Plugin: `gchat`, MCP server: `gchat`, login: Desktop OAuth client, then `login workspace-user`
 - Install: `claude plugin install gchat@google-services-mcps`
-- Tools: 78 total. Curated 16, per-method 61, gateway 0. Read 36, write 32, destructive 10, dynamic 0.
+- Tools: 79 total. Curated 17, per-method 61, gateway 0. Read 36, write 33, destructive 10, dynamic 0.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 78, google 16, curated 16 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 79, google 16, curated 17 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -32,7 +32,7 @@ The tools that match Google's official MCP server for this product (https://deve
 | `chat_get_notification_settings` | `get_notification_settings` | Curated in place of the generated chat_spaces_space_notif_setting_get, which took the raw resource name and a clipped description: this one takes a conversation id, as Google's tool does. Google asks chat.users.spacesettings for reading the setting too (there is no read-only scope), so a readonly sign-in does not cover it. |
 | `chat_update_notification_settings` | `update_notification_settings` | Curated in place of the generated chat_spaces_space_notif_setting_patch, which took the raw resource name, updateMask and body: this one takes the conversation id and the two enums, as Google's tool does, and builds updateMask from what you pass. A write, so it asks first. |
 
-## Curated tools (16)
+## Curated tools (17)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -51,6 +51,7 @@ The tools that match Google's official MCP server for this product (https://deve
 | `chat_search_messages` | read | Search Chat messages | chat.messages, chat.messages.readonly, +1 more |
 | `chat_send_message` | destructive | Send a Chat message | chat.messages, chat.messages.create |
 | `chat_update_notification_settings` | write | Change Chat notification settings | chat.users.spacesettings |
+| `chat_upload_attachment` | write | Upload a file attachment to Google Chat | chat.messages, chat.messages.create |
 | `health` | read | Server health | (none) |
 
 ## Per-method tools (61)

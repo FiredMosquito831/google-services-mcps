@@ -160,6 +160,7 @@ test('requirements: curated keeps the curated tools and, with api_call, the gate
     'gmail_trash',
     'gmail_unlabel',
     'gmail_untrash',
+    'gmail_update_draft',
   ]);
   assert.deepEqual(
     curated.filter((r) => r.gateway),

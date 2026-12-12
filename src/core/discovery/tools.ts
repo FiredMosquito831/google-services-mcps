@@ -920,7 +920,7 @@ function buildListTool(name: string, serverName: string, rows: ListRow[]): ToolD
   return {
     name,
     title: `${serverName}: API methods`,
-    description: `List the ${rows.length} generated API methods of ${serverName}: method id, tool name, HTTP verb, safety kind and description. Pass contains to filter by text.`,
+    description: `List the ${rows.length} generated API methods of ${serverName}: method id, tool name, HTTP verb, safety kind and description. Curated/upload/send tools are separate MCP tools listed in resource://${serverName}/tools-index. Pass contains to filter by text.`,
     kind: 'read',
     // It lists the server's own generated tools and sends nothing to Google.
     openWorld: false,

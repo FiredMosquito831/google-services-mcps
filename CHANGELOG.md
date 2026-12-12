@@ -2,6 +2,14 @@
 
 All notable changes to the npm package `google-services-mcps`. Each release has a matching GitHub release (`vX.Y.Z`), whose notes are the entry below. Versions 0.1.0 to 0.1.2 are listed on the GitHub releases page.
 
+## 2.19.1 - 2026-12-12
+
+### Added & Fixed: Gmail draft update/scope/curated hints and Google Chat attachment upload
+- **`gmail` (`src/servers/gmail.ts`):** Added curated `gmail_update_draft` (`drafts.update` with shared draft composer helper) alongside `gmail_create_draft` and `gmail_send_draft`, and added `https://www.googleapis.com/auth/gmail.send` to `gmail_send`'s accepted scopes so send-only grants also register cleanly.
+- **`gateway` & `api_methods` UX Hints (`src/core/gateway.ts`, `src/core/discovery/tools.ts`):** Removed misleading `gmail.users.messages.send` / `gmail` examples from `api_search` / `api_describe` / `api_call` schemas, clarified that `api_methods` excludes curated/upload tools, and added targeted curated-tool hints (e.g. `gmail_send`, `gmail_reply`, `gmail_create_draft`, `gmail_update_draft`, `gmail_send_draft`, `chat_upload_attachment`, `drive_create_file`, `youtube_upload_video`) in `resolveMethod` when gateway `api_call` rejects a non-gateway method.
+- **`gchat` Attachment Upload (`src/servers/gchat.ts`, `src/servers/local-files.ts`):** Extracted shared `multipartRelatedStream`, added curated `chat_upload_attachment` (`chat.media.upload` up to 200 MB with protected-path check & SHA-256 preview), and added optional `attachments` (`attachment_data_ref`) support to `chat_send_message`.
+- **Live Probe Script (`scripts/verify-live.mjs`):** Read package version dynamically, respect `--account <email>` via `health.login.loggedIn`, and added the `gadmin` read probe.
+
 ## 2.19.0 - 2026-12-12
 
 ### Added: Full MCP resources, workflow prompts, live probe runner, and curated E2E upgrades across MCPs

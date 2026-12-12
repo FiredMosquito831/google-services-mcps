@@ -7,7 +7,7 @@
  * Usage:
  *   node scripts/verify-live.mjs [--plugin <id>|all] [--token-dir <dir>] [--project <id>] [--account <email>] [--json]
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -22,8 +22,9 @@ if (!existsSync(join(ROOT, 'dist', 'core', 'config.js'))) {
 const { loadConfig } = await import(DIST('core/config.js'));
 const { loadRegistry } = await import(DIST('core/registry.js'));
 const { serverHealth } = await import(DIST('core/health.js'));
-const { getAuthClient, isLoggedIn } = await import(DIST('core/auth.js'));
+const { getAuthClient } = await import(DIST('core/auth.js'));
 const { ApiKeyClient } = await import(DIST('core/discovery/apikey-client.js'));
+const pkgVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version ?? '0.0.0';
 
 function parseArgs(argv) {
   const opts = { plugin: 'all', json: false };
@@ -54,6 +55,7 @@ const READ_PROBES = {
   gbusiness: { url: 'https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=1' },
   gtm: { url: 'https://tagmanager.googleapis.com/tagmanager/v2/accounts' },
   gfirebase: { url: 'https://firebase.googleapis.com/v1beta1/projects?pageSize=1' },
+  gadmin: { url: 'https://admin.googleapis.com/admin/directory/v1/users?customer=my_customer&maxResults=1' },
   gcloud: { url: 'https://cloudresourcemanager.googleapis.com/v3/projects:search?pageSize=1' },
   gai: {
     needProject: true,
@@ -83,7 +85,7 @@ for (const spec of targets) {
   const cfg = { ...cfgBase, server: spec.name };
   const health = await serverHealth({
     server: spec.name,
-    version: '2.19.0',
+    version: pkgVersion,
     group: spec.group,
     cfg,
     ...(opts.account ? { account: opts.account } : {}),
@@ -93,8 +95,8 @@ for (const spec of targets) {
     live: true,
   });
 
-  if (spec.group !== 'apikey' && !isLoggedIn(spec.group, cfg)) {
-    results.push({ server: spec.name, group: spec.group, status: 'SKIP', reason: 'not logged in locally' });
+  if (!health.login.loggedIn) {
+    results.push({ server: spec.name, group: spec.group, status: 'SKIP', reason: health.login.detail ?? 'not logged in locally' });
     continue;
   }
 

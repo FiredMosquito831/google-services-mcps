@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, isAbsolute, relative } from 'node:path';
+import { Readable } from 'node:stream';
 import type { RuntimeConfig } from '../core/config.js';
 import { adcFilePath } from '../core/adc.js';
 
@@ -100,4 +101,19 @@ export function sha256Of(path: string): Promise<string> {
       .on('end', () => resolve(hash.digest('hex')))
       .on('error', reject);
   });
+}
+
+/** Builds a `multipart/related` stream (JSON metadata part + streamed file bytes) for Google media upload endpoints. */
+export function multipartRelatedStream(metadata: unknown, filePath: string, mimeType: string, boundary: string): Readable {
+  return Readable.from(
+    (async function* () {
+      yield Buffer.from(
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`,
+        'utf8',
+      );
+      for await (const chunk of createReadStream(filePath)) yield chunk;
+      yield Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+    })(),
+  );
 }

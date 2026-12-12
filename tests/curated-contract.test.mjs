@@ -462,6 +462,9 @@ const CASES = {
     },
     { args: { to: ['a@example.com'], subject: 'Large', attachments: [LARGE_FILE] }, expect: ['gmail.users.drafts.create'] },
   ],
+  gmail_update_draft: [
+    { args: { draft_id: 'draft-1', to: ['a@example.com'], subject: 'Updated', body: 'New text' }, expect: ['gmail.users.drafts.update'] },
+  ],
   gmail_send_draft: [{ args: { draft_id: 'draft-1' }, preview: true, expect: ['gmail.users.drafts.get', 'gmail.users.drafts.send'] }],
   gmail_send: [
     { args: { to: ['a@example.com'], cc: ['b@example.com'], bcc: ['c@example.com'], subject: 'Hi', body_text: 'Text', body_html: '<p>Text</p>', attachments: [SMALL_FILE] }, expect: ['gmail.users.messages.send'] },
@@ -1003,7 +1006,13 @@ const CASES = {
   chat_list_members: [{ args: { conversation_id: 'spaces/AAA', include_invited: true, include_groups: true, managers_only: true, page_size: 10, page_token: 'p1' }, expect: ['chat.spaces.members.list'] }],
   chat_send_message: [
     { args: { conversation_id: 'spaces/AAA', text: '**Hi**' }, expect: ['chat.spaces.get', 'chat.spaces.messages.create'] },
-    { args: { conversation_id: 'spaces/AAA', text: '*Hi*', thread_id: 'spaces/AAA/threads/t1', format: 'chat' }, expect: ['chat.spaces.get', 'chat.spaces.messages.create'] },
+    {
+      args: { conversation_id: 'spaces/AAA', text: '*Hi*', thread_id: 'spaces/AAA/threads/t1', format: 'chat', attachments: [{ resource_name: 'spaces/AAA/messages/m1/attachments/a1', attachment_upload_token: 'tok-1' }] },
+      expect: ['chat.spaces.get', 'chat.spaces.messages.create'],
+    },
+  ],
+  chat_upload_attachment: [
+    { args: { conversation_id: 'spaces/AAA', file_path: SMALL_FILE }, prepare: true, expect: ['chat.media.upload'] },
   ],
   chat_mark_read: [{ args: { conversation_ids: ['spaces/AAA', 'spaces/BBB'] }, expect: ['chat.users.spaces.updateSpaceReadState'] }],
   chat_mark_unread: [{ args: { conversation_id: 'spaces/AAA', last_read_time: '2026-10-29T08:00:00Z' }, expect: ['chat.users.spaces.updateSpaceReadState'] }],
@@ -1507,7 +1516,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 211, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 213, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

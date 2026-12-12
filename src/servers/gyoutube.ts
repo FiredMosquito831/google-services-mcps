@@ -9,14 +9,13 @@
  * Auth: OAuth user token from `gsm login business`.
  */
 import { createReadStream } from 'node:fs';
-import { Readable } from 'node:stream';
 import { z } from 'zod';
 import type { RuntimeConfig } from '../core/config.js';
 import { getAuthClient, googleScopes } from '../core/auth.js';
 import { fitItems } from '../core/result-shape.js';
 import { defineTool, type PreparedAction, type ToolDef } from '../core/tools.js';
 import { makeCloudCall } from './cloud-http.js';
-import { checkLocalFile, mimeTypeOf, protectedPaths, sha256Of } from './local-files.js';
+import { checkLocalFile, mimeTypeOf, multipartRelatedStream, protectedPaths, sha256Of } from './local-files.js';
 
 const YT = 'https://youtube.googleapis.com/youtube/v3';
 const YT_UPLOAD = 'https://youtube.googleapis.com/upload/youtube/v3';
@@ -50,20 +49,6 @@ interface ThumbnailPlan extends PreparedAction {
   mimeType: string;
   sizeBytes: number;
   sha256: string;
-}
-
-function multipartVideoStream(metadata: VideoUploadPlan['metadata'], filePath: string, mimeType: string, boundary: string): Readable {
-  return Readable.from(
-    (async function* () {
-      yield Buffer.from(
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-          `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`,
-        'utf8',
-      );
-      for await (const chunk of createReadStream(filePath)) yield chunk;
-      yield Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
-    })(),
-  );
 }
 
 export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
@@ -272,7 +257,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       async handler(args, _ctx, prepared) {
         const plan = (prepared as VideoUploadPlan | undefined) ?? (await buildVideoUploadPlan(args as Parameters<typeof buildVideoUploadPlan>[0]));
         const boundary = `gsm-yt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const body = multipartVideoStream(plan.metadata, plan.localPath, plan.mimeType, boundary);
+        const body = multipartRelatedStream(plan.metadata, plan.localPath, plan.mimeType, boundary);
         const res = await ytCall<{ id?: string; snippet?: { title?: string; channelId?: string }; status?: { privacyStatus?: string } }>({
           url: `${YT_UPLOAD}/videos`,
           method: 'POST',

@@ -101,7 +101,7 @@ const gmailFake = (original = ORIGINAL) => (call) => {
   if (call.path.endsWith('/profile')) return { emailAddress: 'me@example.com' };
   if (call.path.endsWith(`/messages/${original.id}`)) return original;
   if (call.path.endsWith('/messages/send')) return { id: 'sent-1', threadId: call.body?.threadId ?? 'new-thread', labelIds: ['SENT'] };
-  if (call.path.endsWith('/drafts')) return { id: 'draft-1', message: { id: 'dm-1', threadId: call.body?.message?.threadId ?? 'new-thread' } };
+  if (call.path.endsWith('/drafts') || /\/drafts\/[^/]+$/.test(call.path)) return { id: 'draft-1', message: { id: 'dm-1', threadId: call.body?.message?.threadId ?? 'new-thread' } };
   return {};
 };
 
@@ -136,7 +136,7 @@ test('kinds follow classifyMethod for the method each tool changes: send and rep
   assert.deepEqual([...tools.values()].filter((t) => t.prepare).map((t) => t.name).sort(), ['gmail_reply', 'gmail_send', 'gmail_send_draft', 'gmail_trash']);
   // No scope beyond the 1.2.0 policy: send and reply ride on gmail.modify (or compose, or the full scope).
   const G = (s) => `https://www.googleapis.com/auth/${s}`;
-  assert.deepEqual(tools.get('gmail_send').scopes, ['https://mail.google.com/', G('gmail.compose'), G('gmail.modify')]);
+  assert.deepEqual(tools.get('gmail_send').scopes, ['https://mail.google.com/', G('gmail.compose'), G('gmail.modify'), G('gmail.send')]);
   assert.deepEqual(tools.get('gmail_reply').scopes, ['https://mail.google.com/', G('gmail.modify')]);
   assert.deepEqual(tools.get('gmail_get_attachment').scopes, ['https://mail.google.com/', G('gmail.modify'), G('gmail.readonly')]);
 });
@@ -436,4 +436,19 @@ test('create_draft: the 1.5.0 call shape sends the same message as before; a rep
 test('the plain builder and buildMime agree with what create_draft sends', () => {
   const raw = buildMime({ to: ['a@example.com'], cc: [], bcc: [], subject: 'Hi', text: 'Text' });
   assert.equal(raw, 'To: a@example.com\r\nSubject: Hi\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\nVGV4dA==\r\n');
+});
+
+test('update_draft: replaces an existing draft via drafts.update with the updated MIME payload', async () => {
+  const upd = tools.get('gmail_update_draft');
+  assert.equal(upd.kind, 'write');
+  assert.equal(upd.idempotent, true);
+  calls = [];
+  respond = gmailFake();
+  const out = await upd.handler({ draft_id: 'draft-1', to: ['a@example.com'], subject: 'Updated', body: 'New body' }, ctx);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'PUT');
+  assert.equal(calls[0].path, '/gmail/v1/users/me/drafts/draft-1');
+  assert.equal(headerOf(rawOf({ body: calls[0].body.message }), 'Subject'), 'Updated');
+  assert.equal(out.draft_id, 'draft-1');
+  await assert.rejects(upd.handler({ draft_id: ' ', to: ['a@example.com'], subject: 'x' }, ctx), /needs a draft_id/);
 });

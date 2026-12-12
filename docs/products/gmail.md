@@ -34,7 +34,7 @@ Start with `--profile readonly`. Sending and changes need a `readwrite` login an
 | Area | Tools | Safety | What it does |
 |---|---|---|---|
 | Search and read | `gmail_search`, `gmail_search_threads`, `gmail_get_message`, `gmail_get_thread`, `gmail_get_attachment`, `gmail_list_labels`, `gmail_list_drafts` | read | Search messages or whole conversations, read a message or a thread (text and HTML bodies, each part in its own charset, attachment ids), download an attachment, list labels (all or yours, paged) and drafts (with a search) |
-| Draft | `gmail_create_draft` | write | Create a draft: text, HTML, attachments, or a reply in a thread. Nothing is sent. |
+| Draft | `gmail_create_draft`, `gmail_update_draft` | write | Create or replace a draft: text, HTML, attachments, or a reply in a thread. Nothing is sent. |
 | Organise | `gmail_create_label`, `gmail_label`, `gmail_unlabel`, `gmail_untrash` | write | Create a label (name and colour), add or remove labels on a thread or a message (by id or name), take mail out of Trash |
 | Trash | `gmail_trash` | destructive | Move a thread or a message to Trash. The approval shows what moves. |
 | Send | `gmail_send_draft`, `gmail_send`, `gmail_reply` | destructive | Send a draft, send a new message, or reply in a thread. Sending cannot be undone. |

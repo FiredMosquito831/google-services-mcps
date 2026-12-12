@@ -622,6 +622,15 @@
     "title": "Change Chat notification settings"
   },
   {
+    "name": "mcp__plugin_gchat_gchat__chat_upload_attachment",
+    "kind": "write",
+    "scopes": [
+      "https://www.googleapis.com/auth/chat.messages",
+      "https://www.googleapis.com/auth/chat.messages.create"
+    ],
+    "title": "Upload a file attachment to Google Chat"
+  },
+  {
     "name": "mcp__plugin_gchat_gchat__chat_users_availability_get",
     "kind": "read",
     "scopes": [

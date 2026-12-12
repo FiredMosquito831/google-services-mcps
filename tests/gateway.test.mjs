@@ -298,6 +298,7 @@ test('api_call refuses a method outside the product', async () => {
   const tools = gateway(setup().cfg);
   const requests = fakeRequest();
   await assert.rejects(tools.api_call.handler({ method: 'otherapi.things.list' }, { gate: allowGate().gate }), /is not in product "demo"/);
+  await assert.rejects(tools.api_call.handler({ method: 'gmail.users.messages.send' }, { gate: allowGate().gate }), /Use the curated MCP tool gmail_send or gmail_reply instead/);
   assert.equal(requests.length, 0);
 });
 

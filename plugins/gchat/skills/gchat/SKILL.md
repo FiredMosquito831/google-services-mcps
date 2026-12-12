@@ -58,7 +58,7 @@ Reads never ask for approval. Tools that change or delete data are listed only w
 
 ## Tools
 
-The `gchat` MCP server lists up to 78 tools with the `all` toolset: 36 read, 32 write, 10 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 9 of them plus the runtime tools.
+The `gchat` MCP server lists up to 79 tools with the `all` toolset: 36 read, 33 write, 10 destructive, counting its 7 runtime tools (`health` and the sign-in tools). Write and destructive tools are listed only when writes are allowed, and a tool loads only when the sign-in holds one of its scopes. The `google` toolset lists 9 of them plus the runtime tools.
 
 ## APIs
 

@@ -4,11 +4,11 @@ Gmail mailboxes, messages, labels and settings, plus Gmail Postmaster Tools.
 
 - Plugin: `gmail`, MCP server: `gmail`, login: Desktop OAuth client, then `login workspace-user`
 - Install: `claude plugin install gmail@google-services-mcps`
-- Tools: 114 total. Curated 23, per-method 87, gateway 3. Read 51, write 37, destructive 25, dynamic 1.
+- Tools: 115 total. Curated 24, per-method 87, gateway 3. Read 51, write 38, destructive 25, dynamic 1.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 114, google 20, curated 26 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 115, google 20, curated 27 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -36,7 +36,7 @@ The tools that match Google's official MCP server for this product (https://deve
 | `gmail_trash` | (none) | Google's label tools send Trash and Spam to tools outside its public list. Kept so mail can still go to Trash; it is destructive, so it asks first and shows what moves. |
 | `gmail_untrash` | (none) | Restores what gmail_trash moved, as removing the Trash label would in Google's server. |
 
-## Curated tools (23)
+## Curated tools (24)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -57,11 +57,12 @@ The tools that match Google's official MCP server for this product (https://deve
 | `gmail_reply` | destructive | Reply to a Gmail message | https://mail.google.com/, gmail.modify |
 | `gmail_search` | read | Search Gmail | https://mail.google.com/, gmail.metadata, +2 more |
 | `gmail_search_threads` | read | Search Gmail threads | https://mail.google.com/, gmail.metadata, +2 more |
-| `gmail_send` | destructive | Send Gmail message | https://mail.google.com/, gmail.compose, +1 more |
+| `gmail_send` | destructive | Send Gmail message | https://mail.google.com/, gmail.compose, +2 more |
 | `gmail_send_draft` | destructive | Send Gmail draft | https://mail.google.com/, gmail.compose, +1 more |
 | `gmail_trash` | destructive | Move to Gmail Trash | https://mail.google.com/, gmail.modify |
 | `gmail_unlabel` | write | Remove Gmail labels | https://mail.google.com/, gmail.modify |
 | `gmail_untrash` | write | Restore from Gmail Trash | https://mail.google.com/, gmail.modify |
+| `gmail_update_draft` | write | Update Gmail draft | https://mail.google.com/, gmail.compose, +1 more |
 | `health` | read | Server health | (none) |
 
 ## Per-method tools (87)

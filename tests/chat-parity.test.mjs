@@ -425,3 +425,31 @@ test('update_notification_settings: one PATCH with updateMask built from what wa
   assert.equal(parse('chat_update_notification_settings', { conversation_id: 'spaces/AAA', notification_setting: 'SOME' }).success, false);
   assert.equal(parse('chat_update_notification_settings', { conversation_id: 'spaces/AAA', notification_setting: 'FOR_YOU', mute_setting: 'MUTED' }).success, true);
 });
+
+test('chat_upload_attachment & chat_send_message with attachments: validates path, hashes SHA-256, uploads multipart, and attaches ref', async () => {
+  const up = tools.get('chat_upload_attachment');
+  assert.equal(up.kind, 'write');
+  await assert.rejects(up.prepare({ conversation_id: 'spaces/AAA', file_path: join(tokenDir, 'workspace-user.token.json') }, ctx), /refused/);
+
+  const local = join(root, 'report.txt');
+  writeFileSync(local, 'hello chat');
+  const prep = await up.prepare({ conversation_id: 'spaces/AAA', file_path: local }, ctx);
+  assert.equal(prep.preview.filename, 'report.txt');
+  assert.equal(prep.preview.mime_type, 'text/plain');
+  assert.match(prep.preview.sha256, /^[0-9a-f]{64}$/);
+
+  reset(() => ({ attachmentDataRef: { resourceName: 'spaces/AAA/messages/m1/attachments/a1', attachmentUploadToken: 'tok-9' } }));
+  const uploaded = await up.handler({ conversation_id: 'spaces/AAA', file_path: local }, ctx);
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].path, '/upload/v1/spaces/AAA/attachments:upload');
+  assert.equal(uploaded.attachment_data_ref.attachmentUploadToken, 'tok-9');
+
+  reset(() => ({ name: 'spaces/AAA/messages/m2', text: 'Here is the report' }));
+  await run('chat_send_message', {
+    conversation_id: 'spaces/AAA',
+    text: 'Here is the report',
+    attachments: [{ attachment_upload_token: 'tok-9' }],
+  });
+  const postCall = calls.find((c) => c.method === 'POST');
+  assert.deepEqual(postCall.body.attachment, [{ attachmentDataRef: { attachmentUploadToken: 'tok-9' } }]);
+});
