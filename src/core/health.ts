@@ -25,6 +25,10 @@ export interface LoginHealth {
   /** Stored refresh-token expiry (when Google issued one, e.g. Testing apps). */
   refreshTokenExpiresAt?: string;
   refreshWarning?: string;
+  /** Non-secret OAuth scopes recorded on the checked account's token, when known. */
+  scopes?: string[];
+  /** Non-runtime tools covered vs hidden for the checked OAuth account under the active toolset/writes setting. */
+  accountTools?: { covered: number; hidden: number };
 }
 
 export interface LiveHealth {
@@ -54,6 +58,17 @@ export function storedAccount(group: AuthKind, cfg: RuntimeConfig, account?: str
   try {
     const tokens = loadUserTokens(group, cfg, account) as { account?: unknown } | null;
     return typeof tokens?.account === 'string' ? tokens.account : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function oauthAccountScopes(group: AuthKind, cfg: RuntimeConfig, account?: string): string[] | undefined {
+  try {
+    const tokens = loadUserTokens(group, cfg, account);
+    if (typeof tokens?.scope !== 'string') return undefined;
+    const list = tokens.scope.split(' ').filter(Boolean);
+    return list.length > 0 ? list : undefined;
   } catch {
     return undefined;
   }
@@ -123,12 +138,14 @@ export function loginHealth(group: string, cfg: RuntimeConfig, account?: string)
         ? `no login: run ${invocation()} login cloud, or sign in with ADC (auth_login, method "adc")`
         : `not logged in: run ${invocation()} login ${group}`;
   const kind: LoginKind = group === 'cloud' ? 'oauth-or-adc' : 'oauth';
+  const scopes = source === 'oauth' ? oauthAccountScopes(group as AuthKind, cfg, account) : undefined;
   return {
     kind,
     loggedIn: source !== undefined,
     account: source === 'oauth' ? (storedAccount(group as AuthKind, cfg, account) ?? account) : undefined,
     next: source ? undefined : nextSignIn(cfg),
     detail: sourceDetail(source, cfg, missing),
+    ...(scopes ? { scopes } : {}),
     ...(source === 'oauth' ? refreshFields(group as AuthKind, cfg, account) : {}),
   };
 }
@@ -185,6 +202,8 @@ export interface ServerHealthInput {
   hidden: number;
   writesAllowed: boolean;
   live: boolean;
+  /** Non-runtime tool coverage for the checked OAuth account (provided by runServer). */
+  accountTools?: { covered: number; hidden: number };
   /**
    * The toolset in use (GSM_TOOLSET), with the number of tools outside it. Only given when a toolset other than all was
    * asked for, so the report of a server on the default toolset has no such field.
@@ -194,7 +213,11 @@ export interface ServerHealthInput {
 
 /** The report of one server. The JSON it returns is what the health tool and `gsm health --json` show. */
 export async function serverHealth(input: ServerHealthInput): Promise<Record<string, unknown>> {
-  const login = input.group ? loginHealth(input.group, input.cfg, input.account) : null;
+  const rawLogin = input.group ? loginHealth(input.group, input.cfg, input.account) : null;
+  const login =
+    rawLogin && rawLogin.loggedIn && input.accountTools
+      ? { ...rawLogin, accountTools: input.accountTools }
+      : rawLogin;
   const report: Record<string, unknown> = {
     server: input.server,
     version: input.version,

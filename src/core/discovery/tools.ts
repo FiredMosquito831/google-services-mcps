@@ -916,7 +916,12 @@ interface ListRow {
   description: string;
 }
 
-function buildListTool(name: string, serverName: string, rows: ListRow[]): ToolDef {
+function buildListTool(
+  name: string,
+  serverName: string,
+  rows: ListRow[],
+  opts: { skippedUploads?: readonly string[]; hasGateway?: boolean } = {},
+): ToolDef {
   return {
     name,
     title: `${serverName}: API methods`,
@@ -932,9 +937,21 @@ function buildListTool(name: string, serverName: string, rows: ListRow[]): ToolD
     },
     async handler(args) {
       const needle = typeof args.contains === 'string' ? args.contains.toLowerCase() : '';
-      return rows
+      const matches = rows
         .filter((r) => !needle || `${r.method} ${r.tool} ${r.description}`.toLowerCase().includes(needle))
         .map(({ method, tool, httpMethod, kind, description }) => ({ method, tool, httpMethod, kind, description }));
+      if (matches.length > 0) return matches;
+      const matchingUploads = needle ? (opts.skippedUploads ?? []).filter((id) => id.toLowerCase().includes(needle)) : [];
+      const uploadNote =
+        matchingUploads.length > 0
+          ? ` Matched skipped mediaUpload method(s): ${matchingUploads.join(', ')} (supported uploads have curated tools).`
+          : '';
+      const gatewayNote = opts.hasGateway ? ' Also check api_search for gateway APIs.' : '';
+      return {
+        methods: [],
+        ...(matchingUploads.length > 0 ? { skippedUploads: matchingUploads } : {}),
+        note: `No generated method${needle ? ` matched "${String(args.contains)}"` : ' available'}.${uploadNote} Check resource://${serverName}/tools-index for curated/upload/send tools.${gatewayNote}`,
+      };
     },
   };
 }
@@ -957,6 +974,7 @@ export function generateDiscoveryTools(
   cfg: RuntimeConfig,
   maxNameLength: number = MAX_TOOL_NAME,
   reserved: readonly string[] = [],
+  hasGateway: boolean = false,
 ): GeneratedTools {
   const entries: Array<{ method: MethodRecord; doc: DiscoveryDoc; src: DiscoverySource; target?: MethodRecord; scopesWhenNone?: readonly string[] }> = [];
   const skippedUploads: string[] = [];
@@ -1036,7 +1054,7 @@ export function generateDiscoveryTools(
       description: clipText(m.description, METHOD_ROW_DESC_MAX) ?? '',
     });
   });
-  tools.push(buildListTool(listName, serverName, rows));
+  tools.push(buildListTool(listName, serverName, rows, { skippedUploads, hasGateway }));
 
   return { tools, skippedUploads, renames };
 }
@@ -1126,7 +1144,17 @@ export async function discoveryToolsFor(
   }
 
   const kinds = loadToolKinds(reg.dataRoot);
-  const generated = generateDiscoveryTools(serverName, server.group, sources, kinds, cfg, nameBudget(server.plugin, serverName), reserved);
+  const hasGateway = (server.gatewayApis?.length ?? 0) > 0;
+  const generated = generateDiscoveryTools(
+    serverName,
+    server.group,
+    sources,
+    kinds,
+    cfg,
+    nameBudget(server.plugin, serverName),
+    reserved,
+    hasGateway,
+  );
   noteSkippedUploads(serverName, generated.skippedUploads);
   return generated.tools;
 }

@@ -41,6 +41,9 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { RuntimeConfig } from './config.js';
 import { invocation } from './invocation.js';
+import { requestedAccount } from './account-context.js';
+import { defaultAccount, listAccounts, OAUTH_ACCOUNT_GROUPS } from './accounts.js';
+import { loadUserTokens, type AuthKind } from './auth.js';
 import { loadRegistry, serverByName, type AuthGroup } from './registry.js';
 import { overrideForMethod, STREETVIEW_ROUTE } from './credential-route.js';
 import { ADS_HOST, adsHostForApi, customerIdOf, isGoogleAdsUrl, LOGIN_CUSTOMER_ID_ARG } from './ads.js';
@@ -369,29 +372,70 @@ function createCore(input: GatewayInput): Core {
   };
 }
 
-const CURATED_METHOD_HINTS: Readonly<Record<string, string>> = {
+/**
+ * Hints for Discovery methods omitted from generated tools (all 34 skipped mediaUpload methods across 23 servers,
+ * plus drive.files.copy). A string names the curated MCP tool(s) to use instead; null means Google API discovery
+ * marks the method as mediaUpload and this server provides no curated wrapper for it.
+ */
+export const CURATED_METHOD_HINTS: Readonly<Record<string, string | null>> = {
+  // gcloud (2)
+  'bigquery.jobs.insert': 'bq_query_read',
+  'storage.objects.insert': 'gcs_write_text',
+  // gdrive (2 upload + drive.files.copy)
+  'drive.files.create': 'drive_create_file',
+  'drive.files.update': 'drive_update_file',
+  'drive.files.copy': 'drive_copy_file',
+  // gmail (6)
   'gmail.users.messages.send': 'gmail_send or gmail_reply',
   'gmail.users.drafts.create': 'gmail_create_draft',
   'gmail.users.drafts.update': 'gmail_update_draft',
   'gmail.users.drafts.send': 'gmail_send_draft',
-  'drive.files.create': 'drive_create_file',
-  'drive.files.update': 'drive_update_file',
-  'drive.files.copy': 'drive_copy_file',
+  'gmail.users.messages.insert': null,
+  'gmail.users.messages.import': null,
+  // gchat (1)
   'chat.media.upload': 'chat_upload_attachment',
+  // gadmin (2)
+  'chromepolicy.media.upload': null,
+  'cloudsearch.media.upload': null,
+  // gyoutube (8)
   'youtube.videos.insert': 'youtube_upload_video',
   'youtube.thumbnails.set': 'youtube_set_thumbnail',
+  'youtube.channelBanners.insert': null,
+  'youtube.playlistImages.insert': null,
+  'youtube.playlistImages.update': null,
+  'youtube.watermarks.set': null,
+  'youtube.captions.insert': null,
+  'youtube.captions.update': null,
+  // gads (1)
+  'displayvideo.advertisers.adAssets.upload': null,
+  // gplay (11)
   'androidpublisher.edits.bundles.upload': 'androidpub_upload_bundle',
-  'bigquery.jobs.insert': 'bq_query',
-  'storage.objects.insert': 'gcs_write_text',
+  'androidpublisher.edits.apks.upload': null,
+  'androidpublisher.edits.expansionfiles.upload': null,
+  'androidpublisher.edits.deobfuscationfiles.upload': null,
+  'androidpublisher.edits.images.upload': null,
+  'androidpublisher.internalappsharingartifacts.uploadapk': null,
+  'androidpublisher.internalappsharingartifacts.uploadbundle': null,
+  'androidpublisher.appstoreappsreview.uploadapk': null,
+  'androidpublisher.appstoreappsreview.uploadimage': null,
+  'androidpublisher.appstoreappsreview.uploadappstoreapppolicydeclarationfile': null,
+  'chromewebstore.media.upload': null,
+  // gfirebase (1)
+  'firebaseappdistribution.media.upload': null,
 };
 
 function resolveMethod(core: Core, id: string): IndexEntry {
   const entry = core.index().byId.get(id);
   if (!entry) {
-    const curated = CURATED_METHOD_HINTS[id];
-    const hint = curated
-      ? ` Use the curated MCP tool ${curated} instead (if it is not listed, check allow_writes, toolset, and readwrite scopes).`
-      : ` Gateway api_call only serves the APIs above; generated/curated APIs expose direct MCP tools (check api_methods or resource://${core.input.product}/tools-index).`;
+    let hint: string;
+    if (Object.hasOwn(CURATED_METHOD_HINTS, id)) {
+      const curated = CURATED_METHOD_HINTS[id];
+      hint = curated
+        ? ` Use the curated MCP tool ${curated} instead (if it is not listed, check allow_writes, toolset, and readwrite scopes).`
+        : ` "${id}" is a mediaUpload method skipped from generated Discovery tools and api_call, and Google API discovery leaves it with no curated wrapper on this server (see resource://${core.input.product}/tools-index).`;
+    } else {
+      hint = ` Gateway api_call only serves the APIs above; generated/curated APIs expose direct MCP tools (check api_methods or resource://${core.input.product}/tools-index).`;
+    }
     throw new Error(`Method "${id}" is not in product "${core.input.product}". This product's APIs: ${apiList(core.index())}.${hint}`);
   }
   return entry;
@@ -660,9 +704,35 @@ function httpError(err: unknown, group: string, apiKey?: string): string {
   return redactText(text);
 }
 
-/** The error for a method the stored grant cannot run. Names the scopes it needs and the command that fixes it. */
-function scopeRefusal(id: string, needed: string[], group: string): string {
-  return `The stored login for "${group}" holds none of the scopes ${id} needs (${needed.join(', ')}). ${scopeHint(group)}`;
+function accountScopesFor(group: AuthKind, cfg: RuntimeConfig, email: string): string[] | null {
+  try {
+    const tokens = loadUserTokens(group, cfg, email);
+    if (!tokens?.scope) return null;
+    return tokens.scope.split(' ').filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+/** The error for a method the stored grant cannot run. Names the active account, covering accounts, required scopes, and login hint. */
+function scopeRefusal(id: string, needed: string[], group: string, cfg?: RuntimeConfig): string {
+  const isAccountGroup = cfg !== undefined && OAUTH_ACCOUNT_GROUPS.includes(group);
+  const active = isAccountGroup ? (requestedAccount() ?? defaultAccount(group, cfg)) : undefined;
+  const covering = isAccountGroup
+    ? listAccounts(group, cfg)
+        .filter((acc) => acc.email !== active)
+        .filter((acc) => {
+          const scopes = accountScopesFor(group as AuthKind, cfg, acc.email);
+          return scopes !== null && needed.some((s) => scopes.includes(s));
+        })
+        .map((acc) => acc.email)
+    : [];
+  const subject = active ? `The stored login for "${group}" (account "${active}")` : `The stored login for "${group}"`;
+  const altHint =
+    covering.length > 0
+      ? ` Signed-in account(s) holding a required scope: ${covering.map((e) => `"${e}"`).join(', ')} (pass account: "${covering[0]}" or switch default with account_set_default).`
+      : '';
+  return `${subject} holds none of the scopes ${id} needs (${needed.join(', ')}).${altHint} ${scopeHint(group)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -867,7 +937,7 @@ async function runCall(core: Core, args: AdsCallArgs, ctx: ToolContext | undefin
   // A method whose scopes the stored grant does not hold is refused before the gate, so no approval is asked for it.
   // The apikey group has no OAuth grant, so the check does not apply there.
   if (input.group !== API_KEY_GROUP && !hasScopeOf(ctx, method.scopes)) {
-    throw new Error(scopeRefusal(entry.id, method.scopes, input.group));
+    throw new Error(scopeRefusal(entry.id, method.scopes, input.group, input.cfg));
   }
 
   const hasBody = args.body !== undefined;

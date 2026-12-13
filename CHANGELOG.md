@@ -2,6 +2,13 @@
 
 All notable changes to the npm package `google-services-mcps`. Each release has a matching GitHub release (`vX.Y.Z`), whose notes are the entry below. Versions 0.1.0 to 0.1.2 are listed on the GitHub releases page.
 
+## 2.19.2 - 2026-12-13
+
+### Fixed: Multi-account union tool registration, pre-call scope guard, scope visibility, and upload discovery hints
+- **Multi-Account Union Registration & Pre-Call Scope Guard (`src/core/tools.ts`):** OAuth servers (`ACCOUNT_GROUPS`) now compute `unionGrant()` across all signed-in accounts at startup, `onSignedIn`, `auth_status`, and `account_set_default` (which also calls `forgetUserClients()`), so a `readonly` default account never hides write/send tools covered by a secondary `readwrite` account. Added an OAuth pre-call `isGranted` guard inside `withAccount(...)` before `prepare`, `describeTarget`, `gate`, and `handler` that immediately refuses calls when the resolved active account lacks the required scope, naming the active account, required scopes, and any other signed-in accounts that satisfy the scope.
+- **Per-Account Scope & Tool-Coverage Visibility (`src/core/tools.ts`, `src/core/health.ts`):** Added non-secret `scopeNames` and `coveredTools`/`totalTools` to `accounts_list` (preserving numeric `scopes`), appended per-account scope counts and tool coverage to `auth_status` (preserving the exact `"0 tool(s) loaded now, N registered in total."` prefix), and added optional `scopes` and `accountTools` (`{ covered, hidden }`) to `loginHealth`/`serverHealth` (preserving `report.tools`) so `health(account: "...")` distinguishes `readonly` from `readwrite` accounts.
+- **Gateway & `api_methods` Discovery Hints (`src/core/gateway.ts`, `src/core/discovery/tools.ts`):** Expanded `CURATED_METHOD_HINTS` to cover all 34 skipped `mediaUpload` methods across all 23 servers (naming curated wrappers where present or noting when Discovery leaves a `mediaUpload` method without a curated wrapper), enriched `scopeRefusal` with the active account and covering signed-in accounts, and returned a structured zero-match hint in `api_methods(contains: ...)` pointing to `resource://<server>/tools-index`, matching skipped uploads, and `api_search` when present.
+
 ## 2.19.1 - 2026-12-12
 
 ### Added & Fixed: Gmail draft update/scope/curated hints and Google Chat attachment upload

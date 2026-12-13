@@ -15,6 +15,7 @@ import {
   forgetUserClients,
   grantedScopes,
   isLoggedIn,
+  loadUserTokens,
   loginSourceOf,
   readAdminScopeFile,
   removeUserTokens,
@@ -22,8 +23,8 @@ import {
   type AuthKind,
 } from './auth.js';
 import { existsSync } from 'node:fs';
-import { accountEmailOf, accountNames, listAccounts, otherGroupsWithAccount, setDefaultAccount } from './accounts.js';
-import { withAccount } from './account-context.js';
+import { accountEmailOf, accountNames, defaultAccount, listAccounts, otherGroupsWithAccount, setDefaultAccount } from './accounts.js';
+import { requestedAccount, withAccount } from './account-context.js';
 import { revokeGrant, withIdentityScope } from './grant-check.js';
 import { createGate, createRuntimeGate, type GateFn } from './approval.js';
 import { setToolAliasLookup } from './policy.js';
@@ -607,14 +608,42 @@ export async function runServer(opts: {
       }),
     );
   }
+  // Groups with Google accounts take an optional account argument on every tool. It picks the account the handler uses,
+  // and never reaches the handler's own arguments (see the wrapper below and account-context.ts).
+  const ACCOUNT_GROUPS: ReadonlySet<string> = new Set(['workspace-user', 'searchconsole', 'business', 'developer', 'cloud']);
   const currentGrant = (): string[] | null => (group ? grantedScopes(group, cfg) : null);
+  const accountGrantOf = (email: string): string[] | null => {
+    if (!group) return null;
+    try {
+      const tokens = loadUserTokens(group as AuthKind, cfg, email);
+      if (!tokens?.scope) return null;
+      return tokens.scope.split(' ').filter(Boolean);
+    } catch {
+      return null;
+    }
+  };
+  // Union of OAuth scopes across all signed-in accounts of the group, so a secondary readwrite account is never
+  // hidden by a readonly default account. Falls back to currentGrant() when no accounts exist, and preserves null
+  // (unknown grant) if any signed-in account lacks recorded scopes.
+  const unionGrant = (): string[] | null => {
+    if (!group || !ACCOUNT_GROUPS.has(group)) return currentGrant();
+    const accounts = listAccounts(group, cfg);
+    if (accounts.length === 0) return currentGrant();
+    const union = new Set<string>();
+    for (const acc of accounts) {
+      const scopes = accountGrantOf(acc.email);
+      if (scopes === null) return null;
+      for (const s of scopes) union.add(s);
+    }
+    return [...union].sort();
+  };
 
   // Before a login, the OAuth groups register only the tools that need no scope. auth_status loads the rest after a login.
   // The service-account group counts as logged in once its key is set up (see loginSourceOf in auth.ts).
   const LOGIN_REQUIRED: ReadonlySet<string> = new Set(['workspace-user', 'searchconsole', 'business', 'developer', 'service-account']);
   const needsLogin = group !== undefined && LOGIN_REQUIRED.has(group);
   const loggedIn = (): boolean => !needsLogin || isLoggedIn(group as AuthKind, cfg);
-  const granted = needsLogin && !loggedIn() ? [] : currentGrant();
+  const granted = needsLogin && !loggedIn() ? [] : unionGrant();
   const registered = new Set<string>();
 
   // Only tools the stored grant can run are registered. Writes and destructive tools need GSM_ALLOW_WRITES.
@@ -624,6 +653,12 @@ export async function runServer(opts: {
       const allowed = streetView && credentialOverride ? isGranted(tool, routeGrant()) : isGranted(tool, grant);
       return allowed && (tool.kind === 'read' || tool.kind === 'dynamic' || cfg.allowWrites);
     });
+  const accountCoverageOf = (email: string, fallbackScopes: readonly string[]): { scopeNames: string[]; coveredTools: number } => {
+    const live = accountGrantOf(email);
+    const scopeNames = live ?? [...fallbackScopes];
+    const grant = live !== null ? live : fallbackScopes.length > 0 ? [...fallbackScopes] : null;
+    return { scopeNames, coveredTools: registerable(grant, defined).length };
+  };
 
   const gate: GateFn = createGate({ server, cfg });
   const runtimeGate = createRuntimeGate({ server, cfg });
@@ -635,9 +670,6 @@ export async function runServer(opts: {
     hasScope: (anyOf) => isGranted({ scopes: anyOf }, currentGrant()),
   };
 
-  // Groups with Google accounts take an optional account argument on every tool. It picks the account the handler uses,
-  // and never reaches the handler's own arguments (see the wrapper below and account-context.ts).
-  const ACCOUNT_GROUPS: ReadonlySet<string> = new Set(['workspace-user', 'searchconsole', 'business', 'developer', 'cloud']);
   const accountArgument = {
     account: z.string().optional().describe('The Google account to use, by its email address. Omit it for the default account (see accounts_list).'),
   };
@@ -689,44 +721,67 @@ export async function runServer(opts: {
             }
           }
           try {
-            const prepare = tool.prepare;
-            if (prepare && (tool.kind === 'write' || tool.kind === 'destructive')) {
-              // Prepare (reads only), then the gate with its exact preview, then the handler with the prepared action. All
-              // three run with the call's account. If the gate throws, the handler never runs.
-              const { account, ...args } = rawArgs;
-              const data = await withAccount(typeof account === 'string' ? account : undefined, async () => {
+            const callAccount = typeof rawArgs.account === 'string' ? rawArgs.account : undefined;
+            return await withAccount(callAccount, async () => {
+              // OAuth multi-account pre-call guard: when tools were registered from the union of signed-in accounts,
+              // refuse calls whose resolved account lacks the required scope before prepare/describeTarget/gate.
+              if (group !== undefined && ACCOUNT_GROUPS.has(group) && !credentialOverride && tool.scopes?.length) {
+                const grant = currentGrant();
+                if (!isGranted(tool, grant)) {
+                  const active = requestedAccount() ?? defaultAccount(group, cfg);
+                  const covering = listAccounts(group, cfg)
+                    .filter((acc) => acc.email !== active)
+                    .filter((acc) => {
+                      const scopes = accountGrantOf(acc.email);
+                      return scopes !== null && isGranted(tool, scopes);
+                    })
+                    .map((acc) => acc.email);
+                  const who = active ? `Account "${active}"` : `The active ${group} login`;
+                  const alt =
+                    covering.length > 0
+                      ? ` Signed-in account(s) holding a required scope: ${covering.map((e) => `"${e}"`).join(', ')}. Call ${tool.name} with account: "${covering[0]}" (or switch default with account_set_default).`
+                      : ` No signed-in account for "${group}" holds a required scope. Call auth_login with profile "readwrite" or "full"${active ? ` and account "${active}"` : ''}, or run ${invocation()} login ${group} --profile readwrite.`;
+                  return {
+                    isError: true,
+                    content: [
+                      {
+                        type: 'text',
+                        text: `${who} lacks a required scope for ${tool.name} (needs one of: ${tool.scopes.join(', ')}).${alt}`,
+                      },
+                    ],
+                  };
+                }
+              }
+              const prepare = tool.prepare;
+              // The account argument picks the account for this call. It is not passed to the handler, so it never reaches Google.
+              const { account: _accountArg, ...args } = rawArgs;
+              if (prepare && (tool.kind === 'write' || tool.kind === 'destructive')) {
+                // Prepare (reads only), then the gate with its exact preview, then the handler with the prepared action. All
+                // three run with the call's account. If the gate throws, the handler never runs.
                 const prepared = await prepare(args as never, ctx);
                 await gate({ kind: callKind(tool, args), target: tool.name, methodId: tool.methodId, args: prepared.preview });
-                return tool.handler(args as never, ctx, prepared);
-              });
+                const data = await tool.handler(args as never, ctx, prepared);
+                return asJson(data, cfg.maxResultChars, shape);
+              }
+              if (tool.kind === 'write' || tool.kind === 'destructive') {
+                // The gate runs before the handler. If it throws, the handler never runs. A write whose arguments meet the
+                // destructive rule (destructiveWhen) is gated as destructive.
+                const kind = callKind(tool, args);
+                // A generated tool may read the resource it acts on first, so the approval names it (target-preview.ts).
+                // Only when the form may be shown; without a result the approval shows the raw arguments, as before.
+                const describeTarget = tool.describeTarget;
+                const fields =
+                  describeTarget && formMayShow(kind, cfg)
+                    ? await settleWithin(describeTarget(args as never, ctx), TARGET_READ_TIMEOUT_MS)
+                    : undefined;
+                const shown = fields ? { [TARGET_PREVIEW_KEY]: fields, ...rawArgs } : rawArgs;
+                // The manager decides which account the write affects, so the approval shows its normalized digits.
+                // Validate before asking; with the argument omitted, `shown` is exactly what it was before.
+                await gate({ kind, target: tool.name, methodId: tool.methodId, args: approvalArgsWithManager(tool, rawArgs, shown) });
+              }
+              const data = await tool.handler(args as never, ctx);
               return asJson(data, cfg.maxResultChars, shape);
-            }
-            if (tool.kind === 'write' || tool.kind === 'destructive') {
-              // The gate runs before the handler. If it throws, the handler never runs. A write whose arguments meet the
-              // destructive rule (destructiveWhen) is gated as destructive.
-              const { account: callAccount, ...callArgs } = rawArgs;
-              const kind = callKind(tool, callArgs);
-              // A generated tool may read the resource it acts on first, so the approval names it (target-preview.ts).
-              // Only when the form may be shown; without a result the approval shows the raw arguments, as before.
-              const describeTarget = tool.describeTarget;
-              const fields =
-                describeTarget && formMayShow(kind, cfg)
-                  ? await settleWithin(
-                      withAccount(typeof callAccount === 'string' ? callAccount : undefined, () => describeTarget(callArgs as never, ctx)),
-                      TARGET_READ_TIMEOUT_MS,
-                    )
-                  : undefined;
-              const shown = fields ? { [TARGET_PREVIEW_KEY]: fields, ...rawArgs } : rawArgs;
-              // The manager decides which account the write affects, so the approval shows its normalized digits.
-              // Validate before asking; with the argument omitted, `shown` is exactly what it was before.
-              await gate({ kind, target: tool.name, methodId: tool.methodId, args: approvalArgsWithManager(tool, rawArgs, shown) });
-            }
-            // The account argument picks the account for this call. It is not passed to the handler, so it never reaches Google.
-            const { account, ...args } = rawArgs;
-            const data = await withAccount(typeof account === 'string' ? account : undefined, () =>
-              tool.handler(args as never, ctx),
-            );
-            return asJson(data, cfg.maxResultChars, shape);
+            });
           } catch (err) {
             return { isError: true, content: [{ type: 'text', text: describeError(err, group) }] };
           }
@@ -790,7 +845,7 @@ export async function runServer(opts: {
           // OS store, so the next call uses the new login without a restart.
           forgetAdcClients();
           forgetUserClients();
-          register(registerable(credentialOverride ? routeGrant()! : currentGrant(), defined));
+          register(registerable(credentialOverride ? routeGrant()! : unionGrant(), defined));
         },
       })
     : undefined;
@@ -906,7 +961,7 @@ export async function runServer(opts: {
         forgetUserClients();
         const before = registered.size;
         const signedIn = credentialOverride ? routeGrant()?.length === 1 : isLoggedIn(group as AuthKind, cfg);
-        if (signedIn) register(registerable(credentialOverride ? routeGrant()! : currentGrant(), defined));
+        if (signedIn) register(registerable(credentialOverride ? routeGrant()! : unionGrant(), defined));
         const loaded = registered.size - before;
         if (credentialOverride) {
           return text(
@@ -923,7 +978,18 @@ export async function runServer(opts: {
           const st = tokenStatus(group as AuthKind, cfg);
           lifetime = st.refreshWarning ? ` Warning: ${st.refreshWarning}` : ` ${LOGIN_LIFETIME_NOTE}`;
         }
-        return text(`${state}${lifetime} Accounts: ${accountNames(group as string, cfg)}. ${signIn.describe()}${toolsetNote}`);
+        const accounts = ACCOUNT_GROUPS.has(group as string) ? listAccounts(group as string, cfg) : [];
+        const accountBreakdown =
+          accounts.length > 0
+            ? ` Account scopes: ${accounts
+                .map((acc) => {
+                  const { scopeNames, coveredTools } = accountCoverageOf(acc.email, acc.scopes);
+                  const tag = acc.default ? 'default, ' : '';
+                  return `${acc.email} (${tag}${scopeNames.length} scope(s), ${coveredTools}/${defined.length} tools)`;
+                })
+                .join('; ')}.`
+            : '';
+        return text(`${state}${lifetime} Accounts: ${accountNames(group as string, cfg)}.${accountBreakdown} ${signIn.describe()}${toolsetNote}`);
       },
     );
   }
@@ -1000,12 +1066,18 @@ export async function runServer(opts: {
         const summary = {
           group,
           default: accounts.find((account) => account.default)?.email ?? null,
-          accounts: accounts.map((account) => ({
-            email: account.email,
-            default: account.default,
-            scopes: account.scopes.length,
-            addedAt: account.addedAt || null,
-          })),
+          accounts: accounts.map((account) => {
+            const { scopeNames, coveredTools } = accountCoverageOf(account.email, account.scopes);
+            return {
+              email: account.email,
+              default: account.default,
+              scopes: scopeNames.length,
+              scopeNames,
+              coveredTools,
+              totalTools: defined.length,
+              addedAt: account.addedAt || null,
+            };
+          }),
         };
         return asJson(summary, cfg.maxResultChars);
       },
@@ -1027,6 +1099,8 @@ export async function runServer(opts: {
         }
         try {
           setDefaultAccount(group as string, String(rawArgs.email), cfg);
+          forgetUserClients();
+          register(registerable(unionGrant(), defined));
           return text(`The default account for ${group} is now ${String(rawArgs.email)}.`);
         } catch (err) {
           return text((err as Error).message);
@@ -1126,12 +1200,22 @@ export async function runServer(opts: {
         healthHasAccounts && typeof rawArgs.account === 'string' && rawArgs.account.trim() !== ''
           ? rawArgs.account.trim().toLowerCase()
           : undefined;
+      const targetAccount = account ?? (healthHasAccounts ? defaultAccount(group as string, cfg) : undefined);
+      let accountTools: { covered: number; hidden: number } | undefined;
+      if (healthHasAccounts && targetAccount !== undefined) {
+        const entry = listAccounts(group as string, cfg).find((a) => a.email === targetAccount);
+        if (entry) {
+          const { coveredTools } = accountCoverageOf(entry.email, entry.scopes);
+          accountTools = { covered: coveredTools, hidden: defined.length - coveredTools };
+        }
+      }
       const report = await serverHealth({
         server: opts.name,
         version: opts.version,
         group,
         cfg,
         ...(account !== undefined ? { account } : {}),
+        ...(accountTools !== undefined ? { accountTools } : {}),
         registered: registered.size,
         hidden: defined.length - registered.size,
         writesAllowed: cfg.allowWrites,
