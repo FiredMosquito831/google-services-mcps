@@ -81,6 +81,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "cloudidentity": [
+          "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+          "https://www.googleapis.com/auth/cloud-platform"
+        ]
+      },
       "pageSizeDefaults": {
         "admin": {
           "source": "Discovery, admin reports_v1: maxResults \"Determines how many activity records are shown on each response page\"; default 1000, maximum 1000",

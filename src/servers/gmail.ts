@@ -1,8 +1,8 @@
 /**
  * Curated Gmail tools (gmail_*), served by the gmail server.
- * Read: search, search threads, get message, get thread, get attachment, labels, list drafts.
+ * Read: search, search threads, get message, get thread, get attachment, labels, list drafts, get draft.
  * Write: create draft, update draft, create label, label, unlabel, untrash.
- * Destructive (they ask first): send draft, send, reply (sending cannot be undone), trash.
+ * Destructive (they ask first): send draft, send, reply, forward (sending cannot be undone), trash.
  *
  * Auth: OAuth user token from `gsm login workspace-user`. The MIME and decoding rules are in gmail-mime.ts.
  */
@@ -26,6 +26,9 @@ import {
   checkAddress,
   decodeText,
   escapeHtml,
+  forwardHtml,
+  forwardSubject,
+  forwardText,
   htmlToText,
   quoteHtml,
   quoteText,
@@ -78,20 +81,28 @@ interface TextRef {
 }
 
 /** Walks the MIME tree once: text parts (with their charset) and attachments (parts with a file name). */
+interface WalkedParts {
+  texts: TextRef[];
+  attachments: AttachmentInfo[];
+  inline: Map<AttachmentInfo, string>;
+}
+
 function walkParts(
   part: gmail_v1.Schema$MessagePart | undefined,
-  out: { texts: TextRef[]; attachments: AttachmentInfo[] } = { texts: [], attachments: [] },
-): { texts: TextRef[]; attachments: AttachmentInfo[] } {
+  out: WalkedParts = { texts: [], attachments: [], inline: new Map() },
+): WalkedParts {
   if (!part) return out;
   const isText = part.mimeType === 'text/plain' || part.mimeType === 'text/html';
   if (part.filename) {
-    out.attachments.push({
+    const info: AttachmentInfo = {
       filename: part.filename,
       mime_type: part.mimeType ?? null,
       size: part.body?.size ?? null,
       attachment_id: part.body?.attachmentId ?? null,
       part_id: part.partId ?? null,
-    });
+    };
+    out.attachments.push(info);
+    if (part.body?.data) out.inline.set(info, part.body.data);
   } else if (isText && (part.body?.data || part.body?.attachmentId)) {
     out.texts.push({
       html: part.mimeType === 'text/html',
@@ -102,6 +113,19 @@ function walkParts(
   }
   for (const child of part.parts ?? []) walkParts(child, out);
   return out;
+}
+
+function messageHeaders(msg: gmail_v1.Schema$Message | undefined) {
+  return {
+    thread_id: msg?.threadId,
+    label_ids: msg?.labelIds ?? [],
+    from: headerValue(msg, 'From'),
+    to: headerValue(msg, 'To'),
+    cc: headerValue(msg, 'Cc'),
+    subject: headerValue(msg, 'Subject'),
+    date: headerValue(msg, 'Date'),
+    snippet: msg?.snippet ?? undefined,
+  };
 }
 
 interface Bodies {
@@ -167,7 +191,11 @@ async function inChunks<T, R>(items: T[], size: number, fn: (item: T) => Promise
 
 // ---------- attachments from local files ----------
 
-interface LocalFile extends MimeAttachment {
+interface OutgoingAttachment extends MimeAttachment {
+  path?: string;
+}
+
+interface LocalFile extends OutgoingAttachment {
   path: string;
 }
 
@@ -354,12 +382,13 @@ interface Original {
   inReplyTo?: string;
   text?: string;
   html?: string;
+  attachments?: Array<AttachmentInfo & { inlineData?: string }>;
 }
 
-/** The message a reply answers: its headers, and its bodies when they are quoted. */
-async function readOriginal(api: Gmail, id: string, withBody: boolean): Promise<Original> {
+/** The message a reply or forward reads: its headers, and its bodies/attachments when needed. */
+async function readOriginal(api: Gmail, id: string, withBody: boolean, withAttachments = false): Promise<Original> {
   const res = await api.users.messages.get(
-    withBody ? { userId: ME, id, format: 'full' } : { userId: ME, id, format: 'metadata', metadataHeaders: REPLY_HEADERS },
+    withBody || withAttachments ? { userId: ME, id, format: 'full' } : { userId: ME, id, format: 'metadata', metadataHeaders: REPLY_HEADERS },
   );
   const msg = res.data;
   const original: Original = {
@@ -375,10 +404,19 @@ async function readOriginal(api: Gmail, id: string, withBody: boolean): Promise<
     references: headerValue(msg, 'References'),
     inReplyTo: headerValue(msg, 'In-Reply-To'),
   };
-  if (withBody) {
-    const bodies = await decodeBodies(walkParts(msg.payload).texts, (attachmentId) => fetchPartData(api, original.id, attachmentId));
-    original.text = pickBody(bodies).text;
-    original.html = bodies.html.length ? bodies.html.join('\n') : undefined;
+  if (withBody || withAttachments) {
+    const walked = walkParts(msg.payload);
+    if (withBody) {
+      const bodies = await decodeBodies(walked.texts, (attachmentId) => fetchPartData(api, original.id, attachmentId));
+      original.text = pickBody(bodies).text;
+      original.html = bodies.html.length ? bodies.html.join('\n') : undefined;
+    }
+    if (withAttachments) {
+      original.attachments = walked.attachments.map((att) => {
+        const inline = walked.inline.get(att);
+        return inline ? { ...att, inlineData: inline } : att;
+      });
+    }
   }
   return original;
 }
@@ -430,8 +468,9 @@ interface Composed {
   subject: string;
   text?: string;
   html?: string;
-  files: LocalFile[];
+  files: OutgoingAttachment[];
   reply?: Original;
+  forwarded?: Original;
   quoted: boolean;
 }
 
@@ -444,8 +483,17 @@ interface OutgoingPlan extends PreparedAction {
   composed: Composed;
 }
 
-/** Adds the quoted original under the reply text, in the parts the reply has. */
+/** Adds the quoted original under a reply, or the forwarded original under a forward note. */
 function withQuote(c: Composed): { text?: string; html?: string } {
+  if (c.forwarded) {
+    const o = c.forwarded;
+    const meta = { from: o.from, date: o.date, subject: o.subject, to: o.to, cc: o.cc };
+    const fwdText = forwardText(o.text ?? '', meta);
+    const text = c.text !== undefined || c.html === undefined ? (c.text ? `${c.text}\n\n${fwdText}` : fwdText) : undefined;
+    const fwdHtml = forwardHtml(o.html ?? escapeHtml(o.text ?? '').replace(/\n/g, '<br>'), meta);
+    const html = c.html !== undefined ? `${c.html}<br><br>${fwdHtml}` : undefined;
+    return { text, html };
+  }
   if (!c.quoted || !c.reply) return { text: c.text, html: c.html };
   const o = c.reply;
   const text = c.text !== undefined || c.html === undefined ? `${c.text ?? ''}\n\n${quoteText(o.text ?? '', o.from, o.date)}` : undefined;
@@ -491,7 +539,24 @@ function planOutgoing(c: Composed, action: string): OutgoingPlan {
           threading: c.reply.messageId ? 'same thread (threadId, In-Reply-To and References set)' : 'same thread by thread id only: the original has no Message-ID header',
         }
       : {}),
-    attachments: c.files.map((f) => ({ name: f.filename, size_bytes: f.data.length, type: f.mimeType, path: f.path })),
+    ...(c.forwarded
+      ? {
+          forwarded_message: {
+            message_id: c.forwarded.id,
+            thread_id: c.forwarded.threadId ?? null,
+            from: c.forwarded.from ?? null,
+            to: c.forwarded.to ?? null,
+            subject: c.forwarded.subject ?? null,
+            date: c.forwarded.date ?? null,
+          },
+        }
+      : {}),
+    attachments: c.files.map((f) => ({
+      name: f.filename,
+      size_bytes: f.data.length,
+      type: f.mimeType,
+      ...(f.path !== undefined ? { path: f.path } : { source: 'forwarded_message' }),
+    })),
     message_size_bytes: bytes,
     ...(c.html !== undefined ? { html_body_chars: c.html.length } : {}),
     ...(c.quoted ? { quotes_original: true } : {}),
@@ -547,6 +612,73 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       { to: recipients.to, cc: recipients.cc, bcc: [], subject: replySubject(original.subject), text: args.body_text, html: args.body_html, files, reply: original, quoted },
       SEND_ACTION,
     );
+  }
+
+  /** A forward of one message (gmail_forward): reads the original message and optional attachments before the gate. */
+  async function planForward(args: {
+    message_id: string;
+    to: string[];
+    cc?: string[];
+    bcc?: string[];
+    subject?: string;
+    body_text?: string;
+    body_html?: string;
+    include_attachments?: boolean;
+    attachments?: string[];
+  }): Promise<OutgoingPlan> {
+    const messageId = args.message_id.trim();
+    if (!messageId) throw new Error('gmail_forward needs a message_id.');
+    const to = addresses(args.to, 'to');
+    const cc = addresses(args.cc, 'cc');
+    const bcc = addresses(args.bcc, 'bcc');
+    if (!to.length && !cc.length && !bcc.length) throw new Error('gmail_forward needs at least one recipient in to, cc or bcc.');
+    const explicitSubject = args.subject !== undefined ? singleLine(args.subject, 'subject') : undefined;
+    const localFiles = readLocalFiles(args.attachments, cfg, textBytes({ text: args.body_text, html: args.body_html }));
+    const api = await gmailApi();
+    const includeAtt = args.include_attachments !== false;
+    const original = await readOriginal(api, messageId, true, includeAtt);
+    const forwardedFiles: OutgoingAttachment[] = [];
+    if (includeAtt && original.attachments?.length) {
+      const localBytes = localFiles.reduce((sum, f) => sum + base64LinesLength(f.data.length) + 300, 0);
+      const origEstimated = original.attachments.reduce((sum, a) => sum + base64LinesLength(a.size ?? 0) + 300, 0);
+      const subject = explicitSubject ?? forwardSubject(original.subject);
+      const estimatedTotal = textBytes({ text: args.body_text, html: args.body_html, subject }) + localBytes + origEstimated;
+      if (estimatedTotal > GMAIL_MAX_MESSAGE_BYTES) {
+        throw new Error(
+          `The message would be about ${estimatedTotal} bytes once encoded, over Gmail's limit of ${GMAIL_MAX_MESSAGE_BYTES} bytes (35 MB). Set include_attachments: false or attach less. Nothing was sent.`,
+        );
+      }
+      for (const att of original.attachments) {
+        const b64 = att.inlineData ?? (att.attachment_id ? await fetchPartData(api, original.id, att.attachment_id) : undefined);
+        if (!b64) continue;
+        forwardedFiles.push({
+          filename: att.filename,
+          mimeType: att.mime_type ?? 'application/octet-stream',
+          data: Buffer.from(b64, 'base64url'),
+        });
+      }
+    }
+    return planOutgoing(
+      {
+        to,
+        cc,
+        bcc,
+        subject: explicitSubject ?? forwardSubject(original.subject),
+        text: args.body_text,
+        html: args.body_html,
+        files: [...forwardedFiles, ...localFiles],
+        forwarded: original,
+        quoted: false,
+      },
+      SEND_ACTION,
+    );
+  }
+
+  async function sendOutgoing(plan: OutgoingPlan) {
+    const api = await gmailApi();
+    const req = messageRequest(plan);
+    const res = await api.users.messages.send({ userId: ME, requestBody: req.requestBody, ...(req.media ? { media: req.media } : {}) });
+    return sentResult(res.data, plan);
   }
 
   /** gmail_label and gmail_unlabel: resolve the labels, refuse Trash and Spam moves, then one modify request. */
@@ -762,17 +894,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           metadataHeaders: fmt === 'metadata' ? METADATA_HEADERS : undefined,
         });
         const msg = res.data;
-        const base = {
-          id: msg.id,
-          thread_id: msg.threadId,
-          label_ids: msg.labelIds ?? [],
-          from: headerValue(msg, 'From'),
-          to: headerValue(msg, 'To'),
-          cc: headerValue(msg, 'Cc'),
-          subject: headerValue(msg, 'Subject'),
-          date: headerValue(msg, 'Date'),
-          snippet: msg.snippet ?? undefined,
-        };
+        const base = { id: msg.id, ...messageHeaders(msg) };
         if (fmt === 'metadata') return base;
 
         return { ...base, ...(await readMessage(api, msg, max_body_chars ?? 8000, include_html === true)) };
@@ -925,6 +1047,32 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
           };
         });
         return { drafts, next_page_token: list.data.nextPageToken ?? undefined };
+      },
+    }),
+    defineTool({
+      name: 'gmail_get_draft',
+      title: 'Get Gmail draft',
+      description:
+        "Read one draft with its decoded body and attachments (matches get_draft in Google's Gmail MCP server). Returns headers, snippet, decoded body (plain text, else HTML as text; each part decoded with its own charset, blank lines at the start and end removed) and attachment metadata with attachment_id. include_html adds the HTML body. Use gmail_get_attachment with message_id and attachment_id to download a file.",
+      kind: 'read',
+      scopes: googleScopes('https://mail.google.com/', 'gmail.modify', 'gmail.readonly'),
+      inputSchema: {
+        draft_id: z.string().describe('Draft ID from gmail_list_drafts or gmail_create_draft.'),
+        max_body_chars: z.number().int().min(100).max(50000).optional().describe('Cap on body length in characters (and on body_html). Default 8000.'),
+        include_html: z.boolean().optional().describe('Also return the HTML body as body_html, when the draft has one. Default false.'),
+      },
+      async handler({ draft_id, max_body_chars, include_html }) {
+        const id = draft_id.trim();
+        if (!id) throw new Error('gmail_get_draft needs a draft_id.');
+        const api = await gmailApi();
+        const res = await api.users.drafts.get({ userId: ME, id, format: 'full' });
+        const msg = res.data.message ?? undefined;
+        return {
+          draft_id: res.data.id ?? id,
+          message_id: msg?.id,
+          ...messageHeaders(msg),
+          ...(await readMessage(api, msg ?? {}, max_body_chars ?? 8000, include_html === true)),
+        };
       },
     }),
 
@@ -1116,11 +1264,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
         return planSend(args);
       },
       async handler(args, _ctx, prepared) {
-        const plan = (prepared as OutgoingPlan | undefined) ?? (await planSend(args));
-        const api = await gmailApi();
-        const req = messageRequest(plan);
-        const res = await api.users.messages.send({ userId: ME, requestBody: req.requestBody, ...(req.media ? { media: req.media } : {}) });
-        return sentResult(res.data, plan);
+        return sendOutgoing((prepared as OutgoingPlan | undefined) ?? (await planSend(args)));
       },
     }),
     defineTool({
@@ -1143,10 +1287,33 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       },
       async handler(args, _ctx, prepared) {
         const plan = (prepared as OutgoingPlan | undefined) ?? (await planReply(args));
-        const api = await gmailApi();
-        const req = messageRequest(plan);
-        const res = await api.users.messages.send({ userId: ME, requestBody: req.requestBody, ...(req.media ? { media: req.media } : {}) });
-        return { ...sentResult(res.data, plan), in_reply_to: plan.composed.reply?.id };
+        return { ...(await sendOutgoing(plan)), in_reply_to: plan.composed.reply?.id };
+      },
+    }),
+    defineTool({
+      name: 'gmail_forward',
+      title: 'Forward a Gmail message',
+      description:
+        "Forward an existing message to new recipients (matches forward in Google's Gmail MCP server). Includes the original message body and (by default) its attachments, with optional note text/HTML above it and optional local attachments. Subject defaults to \"Fwd: \" plus the original subject. Sending cannot be undone, so it asks first and the approval shows the recipients, subject, forwarded source metadata, attachments and note excerpt.",
+      kind: 'destructive',
+      scopes: googleScopes('https://mail.google.com/', 'gmail.modify'),
+      inputSchema: {
+        message_id: z.string().describe('The message to forward (an id from gmail_search or gmail_get_message).'),
+        to: z.array(z.string()).describe('Recipients: "a@example.com" or "Name <a@example.com>".'),
+        cc: z.array(z.string()).optional(),
+        bcc: z.array(z.string()).optional(),
+        subject: z.string().optional().describe('Subject line. Defaults to "Fwd: " plus the original subject.'),
+        body_text: z.string().optional().describe('Optional plain text note added above the forwarded message.'),
+        body_html: z.string().optional().describe('Optional HTML note added above the forwarded message.'),
+        include_attachments: z.boolean().optional().describe('Also forward attachments from the original message. Default true.'),
+        attachments: fileList,
+      },
+      async prepare(args) {
+        return planForward(args);
+      },
+      async handler(args, _ctx, prepared) {
+        const plan = (prepared as OutgoingPlan | undefined) ?? (await planForward(args));
+        return { ...(await sendOutgoing(plan)), forwarded_message_id: plan.composed.forwarded?.id };
       },
     }),
     defineTool({

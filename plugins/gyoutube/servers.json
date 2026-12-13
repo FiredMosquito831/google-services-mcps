@@ -38,6 +38,12 @@
           ]
         }
       },
+      "scopeOverrides": {
+        "youtube": [
+          "https://www.googleapis.com/auth/youtube",
+          "https://www.googleapis.com/auth/youtube.force-ssl"
+        ]
+      },
       "pageSizeDefaults": {
         "youtube": {
           "source": "Discovery, youtube v3: liveChatMessages.list maxResults, default 500, maximum 2000",

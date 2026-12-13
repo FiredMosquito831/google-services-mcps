@@ -65,8 +65,8 @@ The tools that match Google's official MCP server for this product (https://deve
 | `health_points_daily_roll_up` | read | health.users.dataTypes.dataPoints.dailyRollUp | googlehealth.activity_and_fitness.readonly, googlehealth.activity_and_fitness.writeonly, +14 more |
 | `health_points_reconcile` | read | health.users.dataTypes.dataPoints.reconcile | googlehealth.activity_and_fitness.readonly, googlehealth.activity_and_fitness.writeonly, +14 more |
 | `health_points_roll_up` | read | health.users.dataTypes.dataPoints.rollUp | googlehealth.activity_and_fitness.readonly, googlehealth.activity_and_fitness.writeonly, +14 more |
-| `health_shl_m_get_shl_manifest` | read | health.shl.m.getShlManifest | (none) |
-| `health_shl_r_get` | read | health.shl.r.get | (none) |
+| `health_shl_m_get_shl_manifest` | read | health.shl.m.getShlManifest | googlehealth.profile.readonly |
+| `health_shl_r_get` | read | health.shl.r.get | googlehealth.profile.readonly |
 | `health_subscribers_create` | write | health.projects.subscribers.create | cloud-platform |
 | `health_subscribers_delete` | destructive | health.projects.subscribers.delete | cloud-platform |
 | `health_subscribers_list` | read | health.projects.subscribers.list | cloud-platform |

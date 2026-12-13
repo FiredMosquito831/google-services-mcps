@@ -147,10 +147,10 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `youtube_subscriptions_list` | read | youtube.subscriptions.list | youtube, youtube.force-ssl, +2 more |
 | `youtube_super_chat_events_list` | read | youtube.superChatEvents.list | youtube, youtube.force-ssl, +1 more |
 | `youtube_tests_insert` | write | youtube.tests.insert | youtube.readonly |
-| `youtube_third_party_links_delete` | destructive | youtube.thirdPartyLinks.delete | (none) |
-| `youtube_third_party_links_insert` | write | youtube.thirdPartyLinks.insert | (none) |
-| `youtube_third_party_links_list` | read | youtube.thirdPartyLinks.list | (none) |
-| `youtube_third_party_links_update` | write | youtube.thirdPartyLinks.update | (none) |
+| `youtube_third_party_links_delete` | destructive | youtube.thirdPartyLinks.delete | youtube, youtube.force-ssl |
+| `youtube_third_party_links_insert` | write | youtube.thirdPartyLinks.insert | youtube, youtube.force-ssl |
+| `youtube_third_party_links_list` | read | youtube.thirdPartyLinks.list | youtube, youtube.force-ssl |
+| `youtube_third_party_links_update` | write | youtube.thirdPartyLinks.update | youtube, youtube.force-ssl |
 | `youtube_video_categories_list` | read | youtube.videoCategories.list | youtube, youtube.force-ssl, +2 more |
 | `youtube_video_trainability_get` | read | youtube.videoTrainability.get | youtube, youtube.force-ssl, +2 more |
 | `youtube_videos_batch_get_stats` | read | youtube.videos.batchGetStats | youtube, youtube.force-ssl, +2 more |

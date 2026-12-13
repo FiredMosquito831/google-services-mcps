@@ -118,26 +118,32 @@ test('kinds follow classifyMethod for the method each tool changes: send and rep
   const expect = {
     gmail_send: classifyMethod('POST', 'send', 'gmail.users.messages.send'),
     gmail_reply: classifyMethod('POST', 'send', 'gmail.users.messages.send'),
+    gmail_forward: classifyMethod('POST', 'send', 'gmail.users.messages.send'),
     gmail_send_draft: classifyMethod('POST', 'send', 'gmail.users.drafts.send'),
     gmail_create_draft: classifyMethod('POST', 'create', 'gmail.users.drafts.create'),
+    gmail_get_draft: classifyMethod('GET', 'get', 'gmail.users.drafts.get'),
     gmail_get_attachment: classifyMethod('GET', 'get', 'gmail.users.messages.attachments.get'),
     gmail_get_message: classifyMethod('GET', 'get', 'gmail.users.messages.get'),
   };
   assert.deepEqual(expect, {
     gmail_send: 'destructive',
     gmail_reply: 'destructive',
+    gmail_forward: 'destructive',
     gmail_send_draft: 'destructive',
     gmail_create_draft: 'write',
+    gmail_get_draft: 'read',
     gmail_get_attachment: 'read',
     gmail_get_message: 'read',
   });
   for (const [name, kind] of Object.entries(expect)) assert.equal(tools.get(name).kind, kind, name);
-  // Only the three sends and the move to Trash work out a preview before the gate (gmail_send_draft since 1.38.4).
-  assert.deepEqual([...tools.values()].filter((t) => t.prepare).map((t) => t.name).sort(), ['gmail_reply', 'gmail_send', 'gmail_send_draft', 'gmail_trash']);
-  // No scope beyond the 1.2.0 policy: send and reply ride on gmail.modify (or compose, or the full scope).
+  // Only the four sends (send, reply, forward, send_draft) and the move to Trash work out a preview before the gate.
+  assert.deepEqual([...tools.values()].filter((t) => t.prepare).map((t) => t.name).sort(), ['gmail_forward', 'gmail_reply', 'gmail_send', 'gmail_send_draft', 'gmail_trash']);
+  // No scope beyond the 1.2.0 policy: send, reply and forward ride on gmail.modify (or compose, or the full scope).
   const G = (s) => `https://www.googleapis.com/auth/${s}`;
   assert.deepEqual(tools.get('gmail_send').scopes, ['https://mail.google.com/', G('gmail.compose'), G('gmail.modify'), G('gmail.send')]);
   assert.deepEqual(tools.get('gmail_reply').scopes, ['https://mail.google.com/', G('gmail.modify')]);
+  assert.deepEqual(tools.get('gmail_forward').scopes, ['https://mail.google.com/', G('gmail.modify')]);
+  assert.deepEqual(tools.get('gmail_get_draft').scopes, ['https://mail.google.com/', G('gmail.modify'), G('gmail.readonly')]);
   assert.deepEqual(tools.get('gmail_get_attachment').scopes, ['https://mail.google.com/', G('gmail.modify'), G('gmail.readonly')]);
 });
 
@@ -451,4 +457,121 @@ test('update_draft: replaces an existing draft via drafts.update with the update
   assert.equal(headerOf(rawOf({ body: calls[0].body.message }), 'Subject'), 'Updated');
   assert.equal(out.draft_id, 'draft-1');
   await assert.rejects(upd.handler({ draft_id: ' ', to: ['a@example.com'], subject: 'x' }, ctx), /needs a draft_id/);
+});
+
+test('get_draft: reads full draft with decoded body, charset handling, max_body_chars, include_html, and attachments', async () => {
+  const getDraft = tools.get('gmail_get_draft');
+  calls = [];
+  respond = () => ({
+    id: 'draft-7',
+    message: {
+      id: 'dm-7',
+      threadId: 'thr-7',
+      labelIds: ['DRAFT'],
+      snippet: 'Draft body',
+      payload: {
+        mimeType: 'multipart/mixed',
+        headers: [
+          { name: 'From', value: 'me@example.com' },
+          { name: 'To', value: 'Ana <ana@example.com>' },
+          { name: 'Cc', value: 'bo@example.com' },
+          { name: 'Subject', value: 'Draft subject' },
+          { name: 'Date', value: 'Mon, 2 Nov 2026 12:00:00 +0100' },
+        ],
+        parts: [
+          { mimeType: 'text/plain', headers: [{ name: 'Content-Type', value: 'text/plain; charset="ISO-8859-2"' }], body: { data: Buffer.from('\r\nHello world\r\n').toString('base64url') } },
+          { mimeType: 'text/html', headers: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }], body: { data: b64url('<p>Hello world</p>') } },
+          { partId: '2', mimeType: 'application/pdf', filename: 'notes.pdf', headers: [], body: { size: 512, attachmentId: 'att-draft' } },
+        ],
+      },
+    },
+  });
+  const out = await getDraft.handler({ draft_id: ' draft-7 ', include_html: true, max_body_chars: 100 }, ctx);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/gmail/v1/users/me/drafts/draft-7');
+  assert.equal(calls[0].query.format, 'full');
+  assert.equal(out.draft_id, 'draft-7');
+  assert.equal(out.message_id, 'dm-7');
+  assert.equal(out.thread_id, 'thr-7');
+  assert.deepEqual(out.label_ids, ['DRAFT']);
+  assert.equal(out.to, 'Ana <ana@example.com>');
+  assert.equal(out.cc, 'bo@example.com');
+  assert.equal(out.subject, 'Draft subject');
+  assert.equal(out.body, 'Hello world');
+  assert.equal(out.body_html, '<p>Hello world</p>');
+  assert.deepEqual(out.attachments, [{ filename: 'notes.pdf', mime_type: 'application/pdf', size: 512, attachment_id: 'att-draft', part_id: '2' }]);
+  await assert.rejects(getDraft.handler({ draft_id: '  ' }, ctx), /needs a draft_id/);
+});
+
+test('forward: prepare reads original message and attachments before gate, formats Fwd subject and body without threading', async () => {
+  const fwd = tools.get('gmail_forward');
+  const localPdf = fileOf('extra.pdf', 100, 'e');
+  const withAtt = {
+    ...ORIGINAL,
+    payload: {
+      mimeType: 'multipart/mixed',
+      headers: ORIGINAL.payload.headers,
+      parts: [
+        { mimeType: 'text/plain', headers: [{ name: 'Content-Type', value: 'text/plain; charset="utf-8"' }], body: { data: b64url('Original body') } },
+        { partId: '1', mimeType: 'text/plain', filename: 'orig.txt', headers: [], body: { size: 4, attachmentId: 'att-orig' } },
+      ],
+    },
+  };
+  calls = [];
+  respond = (call) => {
+    if (call.path.endsWith('/attachments/att-orig')) return { size: 4, data: b64url('orig') };
+    return gmailFake(withAtt)(call);
+  };
+  const prepared = await fwd.prepare(
+    { message_id: 'orig-1', to: ['Bo <bo@example.com>'], cc: ['cy@example.com'], body_text: 'FYI see below.', attachments: [localPdf] },
+    ctx,
+  );
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.path}`),
+    ['GET /gmail/v1/users/me/messages/orig-1', 'GET /gmail/v1/users/me/messages/orig-1/attachments/att-orig'],
+  );
+  assert.equal(calls[0].query.format, 'full');
+  const p = prepared.preview;
+  assert.equal(p.subject, 'Fwd: Meeting');
+  assert.deepEqual(p.to, ['Bo <bo@example.com>']);
+  assert.deepEqual(p.cc, ['cy@example.com']);
+  assert.equal(p.body_excerpt, 'FYI see below.');
+  assert.deepEqual(p.forwarded_message, {
+    message_id: 'orig-1',
+    thread_id: 'thr-9',
+    from: 'Ana <ana@example.com>',
+    to: 'me@example.com, Bo <bo@example.com>',
+    subject: 'Meeting',
+    date: 'Mon, 2 Nov 2026 10:00:00 +0100',
+  });
+  assert.equal(p.attachments.length, 2);
+  assert.equal(p.attachments[0].name, 'orig.txt');
+  assert.equal(p.attachments[0].source, 'forwarded_message');
+  assert.equal(p.attachments[1].name, 'extra.pdf');
+  assert.equal(p.attachments[1].path, realpathSync(localPdf));
+
+  calls = [];
+  const sent = await fwd.handler({ message_id: 'orig-1', to: ['Bo <bo@example.com>'] }, ctx, prepared);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, '/gmail/v1/users/me/messages/send');
+  assert.equal(calls[0].body.threadId, undefined, 'forwards do not reuse original threadId');
+  const raw = rawOf(calls[0]);
+  assert.equal(headerOf(raw, 'In-Reply-To'), undefined);
+  assert.equal(headerOf(raw, 'References'), undefined);
+  assert.equal(headerOf(raw, 'Subject'), 'Fwd: Meeting');
+  assert.match(plainTexts(raw)[0], /FYI see below\.\n\n---------- Forwarded message ---------\nFrom: Ana <ana@example\.com>/);
+  assert.equal(sent.forwarded_message_id, 'orig-1');
+
+  // include_attachments: false skips fetching original attachments; explicit subject overrides Fwd: prefix.
+  calls = [];
+  const noAtt = await fwd.prepare({ message_id: 'orig-1', to: ['bo@example.com'], subject: 'Custom', include_attachments: false }, ctx);
+  assert.deepEqual(calls.map((c) => c.path), ['/gmail/v1/users/me/messages/orig-1']);
+  assert.equal(noAtt.preview.subject, 'Custom');
+  assert.deepEqual(noAtt.preview.attachments, []);
+
+  // Validation fails before calling Google.
+  calls = [];
+  await assert.rejects(fwd.prepare({ message_id: ' ', to: ['a@example.com'] }, ctx), /needs a message_id/);
+  await assert.rejects(fwd.prepare({ message_id: 'orig-1', to: [] }, ctx), /needs at least one recipient/);
+  assert.equal(calls.length, 0);
 });

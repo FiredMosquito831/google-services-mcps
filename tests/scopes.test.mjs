@@ -180,8 +180,12 @@ test('real servers: curated tools declare scopes, and write tools without Discov
     }
   }
   // Two specific methods this test relies on: they must be found as unscoped, so the scan is not silently empty.
-  for (const method of ['youtube.thirdPartyLinks.insert', 'cloudidentity.customers.userinvitations.send']) {
+  for (const method of ['androiddeviceprovisioning.partners.devices.claim', 'webrisk.projects.operations.cancel']) {
     assert.ok(unscopedWrites.includes(method), `${method} is an unscoped write in Discovery`);
+  }
+  // 2.20.0: gadmin, gyoutube, and gfirebase now guard their unscoped writes with scopeOverrides.
+  for (const method of ['youtube.thirdPartyLinks.insert', 'cloudidentity.customers.userinvitations.send', 'firebasehosting.operations.cancel']) {
+    assert.equal(unscopedWrites.includes(method), false, `${method} is now gated by scopeOverrides`);
   }
   const listed = new Set(JSON.parse(readFileSync(new URL('fixtures/unscoped-writes.json', import.meta.url), 'utf8')).titles);
   const unlisted = unscopedWrites.filter((title) => !listed.has(title));

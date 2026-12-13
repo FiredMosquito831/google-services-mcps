@@ -1925,7 +1925,10 @@
   {
     "name": "mcp__plugin_gadmin_gadmin__cloudid_customers_userinvitations_get",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
     "methodId": "cloudidentity.customers.userinvitations.get",
     "title": "cloudidentity.customers.userinvitations.get"
   },
@@ -2283,7 +2286,10 @@
   {
     "name": "mcp__plugin_gadmin_gadmin__cloudid_is_invitable_user",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
     "methodId": "cloudidentity.customers.userinvitations.isInvitableUser",
     "title": "cloudidentity.customers.userinvitations.isInvitableUser"
   },
@@ -2462,21 +2468,30 @@
   {
     "name": "mcp__plugin_gadmin_gadmin__cloudid_userinvitations_cancel",
     "kind": "destructive",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
     "methodId": "cloudidentity.customers.userinvitations.cancel",
     "title": "cloudidentity.customers.userinvitations.cancel"
   },
   {
     "name": "mcp__plugin_gadmin_gadmin__cloudid_userinvitations_list",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
     "methodId": "cloudidentity.customers.userinvitations.list",
     "title": "cloudidentity.customers.userinvitations.list"
   },
   {
     "name": "mcp__plugin_gadmin_gadmin__cloudid_userinvitations_send",
     "kind": "destructive",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+      "https://www.googleapis.com/auth/cloud-platform"
+    ],
     "methodId": "cloudidentity.customers.userinvitations.send",
     "title": "cloudidentity.customers.userinvitations.send"
   },

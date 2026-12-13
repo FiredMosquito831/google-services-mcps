@@ -424,6 +424,9 @@ const CASES = {
     { args: { max_results: 5, page_token: 'p1' }, expect: ['gmail.users.drafts.list', 'gmail.users.drafts.get'] },
     { args: { query: 'subject:plan' }, expect: ['gmail.users.drafts.list', 'gmail.users.drafts.get'] },
   ],
+  gmail_get_draft: [
+    { args: { draft_id: 'draft-1', max_body_chars: 500, include_html: true }, expect: ['gmail.users.drafts.get'] },
+  ],
   gmail_search_threads: [
     { args: { query: 'from:a@example.com', page_size: 5, page_token: 'p1', include_trash: true }, expect: ['gmail.users.threads.list', 'gmail.users.threads.get'], respond: threaded },
     { args: { view: 'concise' }, expect: ['gmail.users.threads.list', 'gmail.users.threads.get'], respond: threaded },
@@ -476,6 +479,19 @@ const CASES = {
     {
       args: { message_id: 'msg-1', body_html: '<p>Thanks</p>', quote_original: true, attachments: [LARGE_FILE] },
       expect: ['gmail.users.messages.get', 'gmail.users.messages.attachments.get', 'gmail.users.getProfile', 'gmail.users.messages.send'],
+      respond: replyable,
+    },
+  ],
+  gmail_forward: [
+    {
+      args: { message_id: 'msg-1', to: ['b@example.com'], cc: ['c@example.com'], body_text: 'FYI', attachments: [SMALL_FILE] },
+      preview: true,
+      expect: ['gmail.users.messages.get', 'gmail.users.messages.attachments.get', 'gmail.users.messages.send'],
+      respond: replyable,
+    },
+    {
+      args: { message_id: 'msg-1', to: ['b@example.com'], body_html: '<p>FYI</p>', include_attachments: false, attachments: [LARGE_FILE] },
+      expect: ['gmail.users.messages.get', 'gmail.users.messages.attachments.get', 'gmail.users.messages.send'],
       respond: replyable,
     },
   ],
@@ -1516,7 +1532,7 @@ test('every curated tool has a contract row, a skip reason or a known defect, an
   const listed = new Set([...Object.keys(CASES), ...Object.keys(SKIPPED), ...Object.keys(KNOWN_DEFECTS)]);
   assert.deepEqual([...tools.keys()].filter((name) => !listed.has(name)), [], 'curated tools without a row');
   assert.deepEqual([...listed].filter((name) => !tools.has(name)), [], 'rows for tools that do not exist');
-  assert.equal(tools.size, 213, 'the curated tool count; update the table when it changes');
+  assert.equal(tools.size, 215, 'the curated tool count; update the table when it changes');
 });
 
 for (const [name, cases] of Object.entries(CASES)) {

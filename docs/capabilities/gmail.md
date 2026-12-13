@@ -4,11 +4,11 @@ Gmail mailboxes, messages, labels and settings, plus Gmail Postmaster Tools.
 
 - Plugin: `gmail`, MCP server: `gmail`, login: Desktop OAuth client, then `login workspace-user`
 - Install: `claude plugin install gmail@google-services-mcps`
-- Tools: 115 total. Curated 24, per-method 87, gateway 3. Read 51, write 38, destructive 25, dynamic 1.
+- Tools: 117 total. Curated 26, per-method 87, gateway 3. Read 52, write 38, destructive 26, dynamic 1.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 115, google 22, curated 27 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 117, google 24, curated 29 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -16,7 +16,7 @@ The tool map (`plugins/<id>/tool-map.json`) also lists these, so the consent hoo
 
 - Sign-in tools of other sign-in kinds: `auth_setup_admin`, `auth_setup_service_account`.
 
-## Toolset google (15)
+## Toolset google (17)
 
 The tools that match Google's official MCP server for this product (https://developers.google.com/workspace/gmail/api/reference/mcp).
 
@@ -27,10 +27,12 @@ The tools that match Google's official MCP server for this product (https://deve
 | `gmail_get_message` | `get_message` |  |
 | `gmail_get_attachment` | (none) | Google's get_message lists attachment ids, but no tool of Google's server downloads them. Kept so the ids lead somewhere; it is a read. |
 | `gmail_list_drafts` | `list_drafts` |  |
+| `gmail_get_draft` | `get_draft` | Matches get_draft in Google's Gmail MCP server (reads the full draft body and attachment metadata, decoded like gmail_get_message). |
 | `gmail_create_draft` | `create_draft` |  |
 | `gmail_send_draft` | (none) | Sends an existing draft made with gmail_create_draft (Google's send_message also accepts a draftId). Kept so sending a saved draft stays a dedicated tool; it is destructive, so it asks twice and previews the draft first. |
 | `gmail_send` | `send_message` | Matches send_message in Google's Gmail MCP server for direct email sends (use gmail_send_draft to send an existing draft). It is destructive, so it asks twice and previews recipients and body. |
 | `gmail_reply` | `reply` | Matches reply in Google's Gmail MCP server (threads with threadId, In-Reply-To and References). It is destructive, so it asks twice and previews recipients and subject. |
+| `gmail_forward` | `forward` | Matches forward in Google's Gmail MCP server (forwards an existing message and its attachments by default, with optional note and local attachments). It is destructive, so it asks twice and previews the forwarded message and recipients first. |
 | `gmail_list_labels` | `list_labels` |  |
 | `gmail_create_label` | `create_label` | Takes Google's create_label arguments (a display name and an optional text and background colour). Google's reference page lists the tool, though its toolset table there names the other ten (checked 2026-10-31). Before 1.39.0 the list held the generated gmail_users_labels_create, which takes Gmail's raw Label body. |
 | `gmail_label` | `label_thread`, `label_message` | One tool for threads and messages (label_thread and label_message in Google's server). Trash and Spam are refused here, as Google's label tools refuse them. |
@@ -38,7 +40,7 @@ The tools that match Google's official MCP server for this product (https://deve
 | `gmail_trash` | (none) | Google's label tools send Trash and Spam to tools outside its public list. Kept so mail can still go to Trash; it is destructive, so it asks first and shows what moves. |
 | `gmail_untrash` | (none) | Restores what gmail_trash moved, as removing the Trash label would in Google's server. |
 
-## Curated tools (24)
+## Curated tools (26)
 
 | Tool | Safety | Method or purpose | Scopes |
 |---|---|---|---|
@@ -50,7 +52,9 @@ The tools that match Google's official MCP server for this product (https://deve
 | `auth_status` | read | Sign-in status | (none) |
 | `gmail_create_draft` | write | Create Gmail draft | https://mail.google.com/, gmail.compose, +1 more |
 | `gmail_create_label` | write | Create Gmail label | https://mail.google.com/, gmail.labels, +1 more |
+| `gmail_forward` | destructive | Forward a Gmail message | https://mail.google.com/, gmail.modify |
 | `gmail_get_attachment` | read | Get Gmail attachment | https://mail.google.com/, gmail.modify, +1 more |
+| `gmail_get_draft` | read | Get Gmail draft | https://mail.google.com/, gmail.modify, +1 more |
 | `gmail_get_message` | read | Get Gmail message | https://mail.google.com/, gmail.metadata, +2 more |
 | `gmail_get_thread` | read | Get Gmail thread | https://mail.google.com/, gmail.modify, +1 more |
 | `gmail_label` | write | Add Gmail labels | https://mail.google.com/, gmail.modify |

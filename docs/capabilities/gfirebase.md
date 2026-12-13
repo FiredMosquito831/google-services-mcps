@@ -298,9 +298,9 @@ The tools that match Google's official MCP server for this product (https://gith
 | `firebaseda_services_schemas_get` | read | firebasedataconnect.projects.locations.services.schemas.get | cloud-platform |
 | `firebaseho_domains_ops_cancel` | destructive | firebasehosting.projects.sites.customDomains.operations.cancel | cloud-platform, firebase |
 | `firebaseho_domains_ops_delete` | destructive | firebasehosting.projects.sites.customDomains.operations.delete | cloud-platform, firebase |
-| `firebaseho_operations_cancel` | destructive | firebasehosting.operations.cancel | (none) |
-| `firebaseho_operations_delete` | destructive | firebasehosting.operations.delete | (none) |
-| `firebaseho_operations_list` | read | firebasehosting.operations.list | (none) |
+| `firebaseho_operations_cancel` | destructive | firebasehosting.operations.cancel | cloud-platform, firebase |
+| `firebaseho_operations_delete` | destructive | firebasehosting.operations.delete | cloud-platform, firebase |
+| `firebaseho_operations_list` | read | firebasehosting.operations.list | cloud-platform, firebase |
 | `firebaseml_operations_cancel` | destructive | firebaseml.operations.cancel | cloud-platform |
 | `firebaseml_operations_delete` | destructive | firebaseml.operations.delete | cloud-platform |
 | `firebaseml_operations_list` | read | firebaseml.operations.list | cloud-platform |

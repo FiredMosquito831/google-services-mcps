@@ -238,6 +238,12 @@ export function replySubject(subject: string | undefined | null): string {
   return /^re\s*(\[\d+\])?\s*:/i.test(s) ? s : `Re: ${s}`.trimEnd();
 }
 
+/** "Fwd: " in front of a subject, unless it already starts with a forward prefix (Fwd:, Fw:). */
+export function forwardSubject(subject: string | undefined | null): string {
+  const s = (subject ?? '').trim();
+  return /^(fwd?|fw)\s*:/i.test(s) ? s : `Fwd: ${s}`.trimEnd();
+}
+
 /**
  * The References of a reply (RFC 5322 3.6.4): the original's References (or, without them, its In-Reply-To), then its
  * Message-ID. Empty when the original has no Message-ID.
@@ -298,6 +304,40 @@ export function escapeHtml(text: string): string {
 /** The original as an HTML quote under a reply. */
 export function quoteHtml(html: string, from: string | undefined, date: string | undefined): string {
   return `<div class="gmail_quote">On ${escapeHtml(date ?? 'an earlier date')}, ${escapeHtml(from ?? 'the sender')} wrote:<br><blockquote class="gmail_quote" style="margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex">${html}</blockquote></div>`;
+}
+
+export interface ForwardMeta {
+  from?: string;
+  date?: string;
+  subject?: string;
+  to?: string;
+  cc?: string;
+}
+
+function forwardHeaders(meta: ForwardMeta): string[] {
+  const lines = ['---------- Forwarded message ---------'];
+  for (const [label, value] of [
+    ['From', meta.from],
+    ['Date', meta.date],
+    ['Subject', meta.subject],
+    ['To', meta.to],
+    ['Cc', meta.cc],
+  ] as const) {
+    if (value) lines.push(`${label}: ${value}`);
+  }
+  return lines;
+}
+
+/** The original message formatted as plain text under a forward. */
+export function forwardText(text: string, meta: ForwardMeta): string {
+  const body = tidyText(text);
+  return `${forwardHeaders(meta).join('\n')}${body ? `\n\n${body}` : ''}`;
+}
+
+/** The original message formatted as HTML under a forward. */
+export function forwardHtml(html: string, meta: ForwardMeta): string {
+  const headerHtml = forwardHeaders(meta).map(escapeHtml).join('<br>');
+  return `<div class="gmail_quote"><div dir="ltr" class="gmail_attr">${headerHtml}</div><br>${html}</div>`;
 }
 
 // ---------- reading ----------

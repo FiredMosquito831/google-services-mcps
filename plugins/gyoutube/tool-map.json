@@ -1048,28 +1048,40 @@
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_third_party_links_delete",
     "kind": "destructive",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
     "methodId": "youtube.thirdPartyLinks.delete",
     "title": "youtube.thirdPartyLinks.delete"
   },
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_third_party_links_insert",
     "kind": "write",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
     "methodId": "youtube.thirdPartyLinks.insert",
     "title": "youtube.thirdPartyLinks.insert"
   },
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_third_party_links_list",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
     "methodId": "youtube.thirdPartyLinks.list",
     "title": "youtube.thirdPartyLinks.list"
   },
   {
     "name": "mcp__plugin_gyoutube_gyoutube__youtube_third_party_links_update",
     "kind": "write",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/youtube",
+      "https://www.googleapis.com/auth/youtube.force-ssl"
+    ],
     "methodId": "youtube.thirdPartyLinks.update",
     "title": "youtube.thirdPartyLinks.update"
   },

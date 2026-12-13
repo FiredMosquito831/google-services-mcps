@@ -59,6 +59,11 @@
           ]
         }
       },
+      "scopeOverrides": {
+        "health": [
+          "https://www.googleapis.com/auth/googlehealth.profile.readonly"
+        ]
+      },
       "targetQueryDefaults": {
         "people": {
           "methods": {

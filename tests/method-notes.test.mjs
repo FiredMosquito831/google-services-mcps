@@ -189,6 +189,7 @@ test('gmail (1.39.0): each generated tool a hand-written tool covers names it; e
     'gmail.users.labels.list': 'gmail_list_labels',
     'gmail.users.labels.create': 'gmail_create_label',
     'gmail.users.drafts.list': 'gmail_list_drafts',
+    'gmail.users.drafts.get': 'gmail_get_draft',
     'gmail.users.messages.attachments.get': 'gmail_get_attachment',
     'gmail.users.messages.trash': 'gmail_trash',
     'gmail.users.threads.trash': 'gmail_trash',

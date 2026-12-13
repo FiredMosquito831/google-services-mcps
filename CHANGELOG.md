@@ -2,6 +2,16 @@
 
 All notable changes to the npm package `google-services-mcps`. Each release has a matching GitHub release (`vX.Y.Z`), whose notes are the entry below. Versions 0.1.0 to 0.1.2 are listed on the GitHub releases page.
 
+## 2.20.0 - 2026-12-13
+
+### Added & Fixed: Curated `gmail_get_draft` / `gmail_forward` + unscoped Discovery `scopeOverrides`
+- **`gmail` (`src/servers/gmail.ts`, `src/servers/gmail-mime.ts`, `config/products.json`, `docs/products/gmail.md`):** Added `gmail_get_draft` (`read`, matching `get_draft` in Google's Gmail MCP server, returning decoded text/HTML bodies with charset decoding, `max_body_chars`, `include_html`, and attachment metadata) and `gmail_forward` (`destructive`, matching `forward`, reading the original message and attachments before `ctx.gate()`, formatting `Fwd:` subject and forwarded headers/body without threading, and supporting optional note, `include_attachments`, and local attachments). Added both to `gmail.toolsets.google` (17 tools) and added a `gmail.users.drafts.get` method note.
+- **Unscoped Discovery `scopeOverrides` (`config/products.json`):** Added `scopeOverrides` for the four OAuth/admin Discovery APIs whose snapshots omit `scopes`:
+  - `gadmin` (`cloudidentity.userinvitations`): `cloud-identity.userinvitations`, `cloud-platform` (keeps `userinvitations.send`/`cancel` out of `readonly` DWD setups while `readwrite`/`full` still cover all 5 methods).
+  - `gyoutube` (`youtube.thirdPartyLinks`): `youtube`, `youtube.force-ssl` (keeps `thirdPartyLinks.insert`/`update`/`delete`/`list` out of `readonly` logins while `readwrite`/`full` still cover all 4 methods).
+  - `gfirebase` (`firebasehosting.operations`): `cloud-platform`, `firebase` (keeps `operations.cancel`/`delete`/`list` out of `readonly` logins while `readwrite`/`full` still cover all 3 methods).
+  - `gcontacts` (`health.shl`): `googlehealth.profile.readonly` (ensures `health_shl_m_get_shl_manifest` and `health_shl_r_get` stay gated behind `--with health` via `scopePolicy.optional.health`).
+
 ## 2.19.3 - 2026-12-13
 
 ### Changed: Official Google MCP parity for `gmail`, `gtasks`, and `gads` `toolset: google`

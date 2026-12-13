@@ -95,23 +95,23 @@ test('union registration: readonly default + readwrite secondary registers write
       { GSM_TOKEN_DIR: dir, GSM_ALLOW_WRITES: 'true' },
       async ({ request }) => {
         const listed = (await request('tools/list', {})).result.tools.map((t) => t.name);
-        for (const expected of ['gmail_send', 'gmail_reply', 'gmail_create_draft', 'gmail_send_draft', 'gmail_trash']) {
+        for (const expected of ['gmail_send', 'gmail_reply', 'gmail_forward', 'gmail_get_draft', 'gmail_create_draft', 'gmail_send_draft', 'gmail_trash']) {
           assert.ok(listed.includes(expected), `${expected} is registered from secondary readwrite account union`);
         }
 
         // Default health check (readonly default) keeps exact tools shape and reports default account coverage
         const hDef = JSON.parse((await request('tools/call', { name: 'health', arguments: {} })).result.content[0].text);
-        assert.deepEqual(hDef.tools, { registered: 86, hidden: 22, writesAllowed: true });
+        assert.deepEqual(hDef.tools, { registered: 88, hidden: 22, writesAllowed: true });
         assert.equal(hDef.login.account, 'readonly@danubelabs.net');
         assert.deepEqual(hDef.login.scopes, [GMAIL_READONLY, POSTMASTER_RO, POSTMASTER_TRAFFIC]);
-        assert.deepEqual(hDef.login.accountTools, { covered: 46, hidden: 62 });
+        assert.deepEqual(hDef.login.accountTools, { covered: 47, hidden: 63 });
 
         // Named health check (readwrite secondary) clearly distinguishes scope & covered tools
         const hSec = JSON.parse((await request('tools/call', { name: 'health', arguments: { account: 'readwrite@gmail.com' } })).result.content[0].text);
-        assert.deepEqual(hSec.tools, { registered: 86, hidden: 22, writesAllowed: true });
+        assert.deepEqual(hSec.tools, { registered: 88, hidden: 22, writesAllowed: true });
         assert.equal(hSec.login.account, 'readwrite@gmail.com');
         assert.deepEqual(hSec.login.scopes, [GMAIL_MODIFY, GMAIL_SETTINGS]);
-        assert.deepEqual(hSec.login.accountTools, { covered: 83, hidden: 25 });
+        assert.deepEqual(hSec.login.accountTools, { covered: 85, hidden: 25 });
 
         // accounts_list preserves integer scopes and adds scopeNames + coveredTools
         const accs = JSON.parse((await request('tools/call', { name: 'accounts_list', arguments: {} })).result.content[0].text);
@@ -120,18 +120,18 @@ test('union registration: readonly default + readwrite secondary registers write
         const rwEntry = accs.accounts.find((a) => a.email === 'readwrite@gmail.com');
         assert.equal(roEntry.scopes, 3);
         assert.deepEqual(roEntry.scopeNames, [GMAIL_READONLY, POSTMASTER_RO, POSTMASTER_TRAFFIC]);
-        assert.equal(roEntry.coveredTools, 46);
-        assert.equal(roEntry.totalTools, 108);
+        assert.equal(roEntry.coveredTools, 47);
+        assert.equal(roEntry.totalTools, 110);
         assert.equal(rwEntry.scopes, 2);
         assert.deepEqual(rwEntry.scopeNames, [GMAIL_MODIFY, GMAIL_SETTINGS]);
-        assert.equal(rwEntry.coveredTools, 83);
-        assert.equal(rwEntry.totalTools, 108);
+        assert.equal(rwEntry.coveredTools, 85);
+        assert.equal(rwEntry.totalTools, 110);
 
         // auth_status preserves exact prefix and appends per-account breakdown
         const status = (await request('tools/call', { name: 'auth_status', arguments: {} })).result.content[0].text;
-        assert.match(status, /0 tool\(s\) loaded now, 86 registered in total\./);
-        assert.match(status, /readonly@danubelabs\.net \(default, 3 scope\(s\), 46\/108 tools\)/);
-        assert.match(status, /readwrite@gmail\.com \(2 scope\(s\), 83\/108 tools\)/);
+        assert.match(status, /0 tool\(s\) loaded now, 88 registered in total\./);
+        assert.match(status, /readonly@danubelabs\.net \(default, 3 scope\(s\), 47\/110 tools\)/);
+        assert.match(status, /readwrite@gmail\.com \(2 scope\(s\), 85\/110 tools\)/);
 
         // Calling gmail_send without account (resolving to readonly default) is refused pre-call with actionable hint
         const blocked = await request('tools/call', { name: 'gmail_send', arguments: { to: ['a@b.com'], subject: 'hi', body: 'test' } });

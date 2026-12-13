@@ -2178,21 +2178,30 @@
   {
     "name": "mcp__plugin_gfirebase_gfirebase__firebaseho_operations_cancel",
     "kind": "destructive",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-platform",
+      "https://www.googleapis.com/auth/firebase"
+    ],
     "methodId": "firebasehosting.operations.cancel",
     "title": "firebasehosting.operations.cancel"
   },
   {
     "name": "mcp__plugin_gfirebase_gfirebase__firebaseho_operations_delete",
     "kind": "destructive",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-platform",
+      "https://www.googleapis.com/auth/firebase"
+    ],
     "methodId": "firebasehosting.operations.delete",
     "title": "firebasehosting.operations.delete"
   },
   {
     "name": "mcp__plugin_gfirebase_gfirebase__firebaseho_operations_list",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/cloud-platform",
+      "https://www.googleapis.com/auth/firebase"
+    ],
     "methodId": "firebasehosting.operations.list",
     "title": "firebasehosting.operations.list"
   },

@@ -21,8 +21,8 @@ const GUARD_LINE =
   'This tool is not covered by the current admin setup. Rerun auth_setup_admin (or run gsm setup-admin in a terminal and restart this server) before calling it.';
 const MISSING_KEY_LINE =
   'Admin setup missing or key file not found; run auth_setup_admin (or run gsm setup-admin in a terminal and restart this server) before calling it.';
-// The nine scope-less tool-map entries that grant=[] alone would still register before setup.
-const SCOPELESS = [
+// The scope-less tool-map entries (and userinvitations gated since 2.20.0) that must stay hidden before setup.
+const HIDDEN_BEFORE_SETUP = [
   'api_call',
   'api_describe',
   'api_methods',
@@ -227,7 +227,7 @@ test('before setup, only health and auth_setup_admin register; setup stays calla
   try {
     const before = (await namesOf(client)).sort();
     assert.deepEqual(before, ['auth_setup_admin', 'health'], 'no admin data tool is advertised before setup');
-    for (const name of SCOPELESS) assert.ok(!before.includes(name), `${name} is scope-less but still hidden`);
+    for (const name of HIDDEN_BEFORE_SETUP) assert.ok(!before.includes(name), `${name} is hidden before setup`);
 
     const callable = await client.callTool({ name: 'auth_setup_admin', arguments: {} });
     assert.equal(callable.isError, true, 'the setup handler runs and validates its arguments');

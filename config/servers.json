@@ -1761,6 +1761,7 @@
             "gmail.users.labels.list": "gmail_list_labels lists the same labels (id, name, type); gmail_label and gmail_unlabel take their names.",
             "gmail.users.labels.create": "gmail_create_label creates a label from a name and a colour, as Google's create_label does.",
             "gmail.users.drafts.list": "gmail_list_drafts lists the same drafts with their To, Subject and Date.",
+            "gmail.users.drafts.get": "gmail_get_draft reads the same draft decoded (the body as text in its own charset, the attachments listed); this tool gives Gmail's raw parts and formats.",
             "gmail.users.messages.attachments.get": "gmail_get_attachment downloads the same attachment as base64, in parts when it is larger than the result limit.",
             "gmail.users.messages.trash": "gmail_trash moves a message or a whole thread to Trash, and its approval shows what moves.",
             "gmail.users.threads.trash": "gmail_trash moves a message or a whole thread to Trash, and its approval shows what moves.",
@@ -1805,10 +1806,12 @@
           "gmail_get_message",
           "gmail_get_attachment",
           "gmail_list_drafts",
+          "gmail_get_draft",
           "gmail_create_draft",
           "gmail_send_draft",
           "gmail_send",
           "gmail_reply",
+          "gmail_forward",
           "gmail_list_labels",
           "gmail_create_label",
           "gmail_label",
@@ -2015,6 +2018,11 @@
             "https://www.googleapis.com/auth/userinfo.profile"
           ]
         }
+      },
+      "scopeOverrides": {
+        "health": [
+          "https://www.googleapis.com/auth/googlehealth.profile.readonly"
+        ]
       },
       "targetQueryDefaults": {
         "people": {
@@ -2302,6 +2310,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "cloudidentity": [
+          "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+          "https://www.googleapis.com/auth/cloud-platform"
+        ]
+      },
       "pageSizeDefaults": {
         "admin": {
           "source": "Discovery, admin reports_v1: maxResults \"Determines how many activity records are shown on each response page\"; default 1000, maximum 1000",
@@ -2486,6 +2500,12 @@
             "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
           ]
         }
+      },
+      "scopeOverrides": {
+        "youtube": [
+          "https://www.googleapis.com/auth/youtube",
+          "https://www.googleapis.com/auth/youtube.force-ssl"
+        ]
       },
       "pageSizeDefaults": {
         "youtube": {
@@ -3219,6 +3239,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "firebasehosting": [
+          "https://www.googleapis.com/auth/cloud-platform",
+          "https://www.googleapis.com/auth/firebase"
+        ]
+      },
       "toolsets": {
         "google": [
           "firebase_projects_list",

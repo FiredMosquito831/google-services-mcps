@@ -16,11 +16,7 @@
     "androiddeviceprovisioning.partners.devices.unclaim",
     "androiddeviceprovisioning.partners.devices.unclaimAsync",
     "androiddeviceprovisioning.partners.devices.updateMetadataAsync",
-    "cloudidentity.customers.userinvitations.cancel",
-    "cloudidentity.customers.userinvitations.send",
     "drivelabels.labels.updateLabelEnabledAppSettings",
-    "firebasehosting.operations.cancel",
-    "firebasehosting.operations.delete",
     "mybusinessaccountmanagement.accounts.admins.create",
     "mybusinessaccountmanagement.accounts.admins.delete",
     "mybusinessaccountmanagement.accounts.admins.patch",
@@ -47,9 +43,6 @@
     "playgrouping.apps.tokens.tags.createOrUpdate",
     "playgrouping.apps.tokens.verify",
     "webrisk.projects.operations.cancel",
-    "webrisk.projects.operations.delete",
-    "youtube.thirdPartyLinks.delete",
-    "youtube.thirdPartyLinks.insert",
-    "youtube.thirdPartyLinks.update"
+    "webrisk.projects.operations.delete"
   ]
 }

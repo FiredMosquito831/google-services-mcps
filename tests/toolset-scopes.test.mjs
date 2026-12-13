@@ -31,11 +31,13 @@ const sorted = (list) => [...list].sort();
 const registry = () => loadRegistry(DIST('core/registry.js'));
 
 // 1.39.0: gmail_create_label in place of gmail_users_labels_create, and no gmail_search.
-// 2.19.3: gmail_send and gmail_reply join.
+// 2.19.3: gmail_send and gmail_reply join. 2.20.0: gmail_get_draft and gmail_forward join.
 const GMAIL_GOOGLE = [
   'gmail_create_draft',
   'gmail_create_label',
+  'gmail_forward',
   'gmail_get_attachment',
+  'gmail_get_draft',
   'gmail_get_message',
   'gmail_get_thread',
   'gmail_label',
@@ -149,7 +151,9 @@ test('requirements: curated keeps the curated tools and, with api_call, the gate
   assert.deepEqual(toolsOf(curated), [
     'gmail_create_draft',
     'gmail_create_label',
+    'gmail_forward',
     'gmail_get_attachment',
+    'gmail_get_draft',
     'gmail_get_message',
     'gmail_get_thread',
     'gmail_label',

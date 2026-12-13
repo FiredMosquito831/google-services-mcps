@@ -12,7 +12,7 @@ const dist = (p) => new URL(`../dist/${p}`, import.meta.url).href;
 const MODULES = ['cloud', 'gmail', 'gdrive', 'gcalendar', 'workspace-admin', 'searchconsole', 'gchat', 'gcontacts', 'gclassroom', 'gtasks', 'gapps', 'ganalytics', 'gbusiness', 'gfirebase', 'gai', 'gmaps', 'gplay', 'meet', 'gsearch', 'gtm', 'gyoutube'];
 // The product modules that must hold only their own area's tools.
 const AREA_PREFIX = { gmail: ['gmail'], gdrive: ['drive', 'sheets', 'docs', 'slides'], gcalendar: ['calendar'], gchat: ['chat'], gcontacts: ['contacts', 'profile'], gclassroom: ['classroom'], gtasks: ['tasks', 'keep'], gapps: ['appsscript'], ganalytics: ['ga'], gbusiness: ['mbreviews', 'mblocalposts'], gfirebase: ['firestore', 'remoteconfig', 'auth', 'firebase'], gai: ['vertex'], gmaps: ['maps'], gplay: ['androidmgmt', 'androidpub'], meet: ['meet'], gsearch: ['psi', 'crux'], gtm: ['gtm'], gyoutube: ['youtube'] };
-const EXPECTED_COUNT = { gmail: 17, gdrive: 20, gcalendar: 9, gchat: 10, gcontacts: 7, gclassroom: 16, gtasks: 3, gapps: 1, ganalytics: 8, gbusiness: 4, gfirebase: 6, gai: 3, gmaps: 6, gplay: 10, meet: 2, gsearch: 3, gtm: 1, gyoutube: 4 };
+const EXPECTED_COUNT = { gmail: 19, gdrive: 20, gcalendar: 9, gchat: 10, gcontacts: 7, gclassroom: 16, gtasks: 3, gapps: 1, ganalytics: 8, gbusiness: 4, gfirebase: 6, gai: 3, gmaps: 6, gplay: 10, meet: 2, gsearch: 3, gtm: 1, gyoutube: 4 };
 const UNSCOPED_READS = new Set(['crux_record', 'crux_history']);
 const KINDS = new Set(['read', 'write', 'destructive']);
 

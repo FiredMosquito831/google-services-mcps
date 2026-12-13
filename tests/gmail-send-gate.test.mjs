@@ -197,3 +197,34 @@ test('gmail_send_draft (1.38.4): the approval shows the draft read from Gmail; d
     await approved.client.close();
   }
 });
+
+test('gmail_forward: reads original before gate; declined sends nothing; approved sends exact forwarded message', async () => {
+  const s = setup();
+  const declined = await connect(s, childEnv(s, { GSM_HOOK_ACTIVE: '1' }), { action: 'decline' });
+  try {
+    const res = await declined.client.callTool({ name: 'gmail_forward', arguments: { message_id: 'orig-1', to: ['bo@example.com'], body_text: 'FYI.' } });
+    assert.equal(res.isError, true);
+    assert.equal(declined.asked.length, 1);
+    const text = declined.asked[0].message;
+    assert.match(text, /^About to permanently change or delete Google data: gmail_forward/);
+    assert.match(text, /"subject": "Fwd: Meeting"/);
+    assert.match(text, /"forwarded_message"/);
+    assert.match(text, /"body_excerpt": "FYI\."/);
+    assert.equal(sends(s.callsFile).length, 0);
+  } finally {
+    await declined.client.close();
+  }
+  const approved = await connect(s, childEnv(s, {}), { action: 'accept', content: { approve: true } });
+  try {
+    const res = await approved.client.callTool({ name: 'gmail_forward', arguments: { message_id: 'orig-1', to: ['bo@example.com'], body_text: 'FYI.' } });
+    assert.notEqual(res.isError, true, res.content[0].text);
+    assert.equal(approved.asked.length, 1);
+    assert.equal(approved.asked[0].sendsBefore, 0);
+    const sent = sends(s.callsFile);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].threadId, undefined);
+    assert.match(sent[0].raw, /\r\nSubject: Fwd: Meeting\r\n/);
+  } finally {
+    await approved.client.close();
+  }
+});

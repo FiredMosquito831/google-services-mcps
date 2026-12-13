@@ -125,6 +125,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "firebasehosting": [
+          "https://www.googleapis.com/auth/cloud-platform",
+          "https://www.googleapis.com/auth/firebase"
+        ]
+      },
       "toolsets": {
         "google": [
           "firebase_projects_list",

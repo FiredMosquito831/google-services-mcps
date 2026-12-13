@@ -801,14 +801,18 @@
   {
     "name": "mcp__plugin_gcontacts_gcontacts__health_shl_m_get_shl_manifest",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/googlehealth.profile.readonly"
+    ],
     "methodId": "health.shl.m.getShlManifest",
     "title": "health.shl.m.getShlManifest"
   },
   {
     "name": "mcp__plugin_gcontacts_gcontacts__health_shl_r_get",
     "kind": "read",
-    "scopes": [],
+    "scopes": [
+      "https://www.googleapis.com/auth/googlehealth.profile.readonly"
+    ],
     "methodId": "health.shl.r.get",
     "title": "health.shl.r.get"
   },

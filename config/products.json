@@ -2156,6 +2156,7 @@
             "gmail.users.labels.list": "gmail_list_labels lists the same labels (id, name, type); gmail_label and gmail_unlabel take their names.",
             "gmail.users.labels.create": "gmail_create_label creates a label from a name and a colour, as Google's create_label does.",
             "gmail.users.drafts.list": "gmail_list_drafts lists the same drafts with their To, Subject and Date.",
+            "gmail.users.drafts.get": "gmail_get_draft reads the same draft decoded (the body as text in its own charset, the attachments listed); this tool gives Gmail's raw parts and formats.",
             "gmail.users.messages.attachments.get": "gmail_get_attachment downloads the same attachment as base64, in parts when it is larger than the result limit.",
             "gmail.users.messages.trash": "gmail_trash moves a message or a whole thread to Trash, and its approval shows what moves.",
             "gmail.users.threads.trash": "gmail_trash moves a message or a whole thread to Trash, and its approval shows what moves.",
@@ -2173,10 +2174,12 @@
             "gmail_get_message",
             "gmail_get_attachment",
             "gmail_list_drafts",
+            "gmail_get_draft",
             "gmail_create_draft",
             "gmail_send_draft",
             "gmail_send",
             "gmail_reply",
+            "gmail_forward",
             "gmail_list_labels",
             "gmail_create_label",
             "gmail_label",
@@ -2198,6 +2201,9 @@
             "gmail_list_drafts": [
               "list_drafts"
             ],
+            "gmail_get_draft": [
+              "get_draft"
+            ],
             "gmail_create_draft": [
               "create_draft"
             ],
@@ -2207,6 +2213,9 @@
             ],
             "gmail_reply": [
               "reply"
+            ],
+            "gmail_forward": [
+              "forward"
             ],
             "gmail_list_labels": [
               "list_labels"
@@ -2228,9 +2237,11 @@
           "notes": {
             "gmail_create_label": "Takes Google's create_label arguments (a display name and an optional text and background colour). Google's reference page lists the tool, though its toolset table there names the other ten (checked 2026-10-31). Before 1.39.0 the list held the generated gmail_users_labels_create, which takes Gmail's raw Label body.",
             "gmail_get_attachment": "Google's get_message lists attachment ids, but no tool of Google's server downloads them. Kept so the ids lead somewhere; it is a read.",
+            "gmail_get_draft": "Matches get_draft in Google's Gmail MCP server (reads the full draft body and attachment metadata, decoded like gmail_get_message).",
             "gmail_send_draft": "Sends an existing draft made with gmail_create_draft (Google's send_message also accepts a draftId). Kept so sending a saved draft stays a dedicated tool; it is destructive, so it asks twice and previews the draft first.",
             "gmail_send": "Matches send_message in Google's Gmail MCP server for direct email sends (use gmail_send_draft to send an existing draft). It is destructive, so it asks twice and previews recipients and body.",
             "gmail_reply": "Matches reply in Google's Gmail MCP server (threads with threadId, In-Reply-To and References). It is destructive, so it asks twice and previews recipients and subject.",
+            "gmail_forward": "Matches forward in Google's Gmail MCP server (forwards an existing message and its attachments by default, with optional note and local attachments). It is destructive, so it asks twice and previews the forwarded message and recipients first.",
             "gmail_label": "One tool for threads and messages (label_thread and label_message in Google's server). Trash and Spam are refused here, as Google's label tools refuse them.",
             "gmail_unlabel": "One tool for threads and messages (unlabel_thread and unlabel_message in Google's server). Taking mail out of Trash is gmail_untrash.",
             "gmail_trash": "Google's label tools send Trash and Spam to tools outside its public list. Kept so mail can still go to Trash; it is destructive, so it asks first and shows what moves.",
@@ -2532,6 +2543,11 @@
           "version": "v4beta"
         }
       ],
+      "scopeOverrides": {
+        "health": [
+          "https://www.googleapis.com/auth/googlehealth.profile.readonly"
+        ]
+      },
       "scopePolicy": {
         "optional": {
           "health": [
@@ -3001,6 +3017,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "cloudidentity": [
+          "https://www.googleapis.com/auth/cloud-identity.userinvitations",
+          "https://www.googleapis.com/auth/cloud-platform"
+        ]
+      },
       "pageSizeDefaults": {
         "admin": {
           "source": "Discovery, admin reports_v1: maxResults \"Determines how many activity records are shown on each response page\"; default 1000, maximum 1000",
@@ -3310,6 +3332,12 @@
         }
       ],
       "gateway": [],
+      "scopeOverrides": {
+        "youtube": [
+          "https://www.googleapis.com/auth/youtube",
+          "https://www.googleapis.com/auth/youtube.force-ssl"
+        ]
+      },
       "scopePolicy": {
         "optional": {
           "monetary": [
@@ -4270,6 +4298,12 @@
           "version": "v1"
         }
       ],
+      "scopeOverrides": {
+        "firebasehosting": [
+          "https://www.googleapis.com/auth/cloud-platform",
+          "https://www.googleapis.com/auth/firebase"
+        ]
+      },
       "toolsets": {
         "google": {
           "source": "https://github.com/firebase/firebase-tools/tree/e432e8bb47dc9c2a3960fc610fb40492bf84c1ae/src/mcp",

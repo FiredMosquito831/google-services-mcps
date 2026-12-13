@@ -11,6 +11,9 @@ const {
   foldHeader,
   splitAddresses,
   replySubject,
+  forwardSubject,
+  forwardText,
+  forwardHtml,
   replyReferences,
   replyRecipients,
   decodeText,
@@ -239,4 +242,18 @@ test('foldHeader keeps short lines whole and never leaves a line of only spaces'
   const folded = foldHeader('Subject', `x${'  y'.repeat(40)}`);
   for (const line of folded.split('\r\n')) assert.ok(line.trim().length > 0);
   assert.equal(folded.replace(/\r\n/g, ''), `Subject: x${'  y'.repeat(40)}`);
+});
+
+test('forwarding: forwardSubject adds Fwd: once; forwardText and forwardHtml format headers cleanly', () => {
+  assert.equal(forwardSubject('Plan'), 'Fwd: Plan');
+  assert.equal(forwardSubject('Fwd: Plan'), 'Fwd: Plan');
+  assert.equal(forwardSubject('FW: Plan'), 'FW: Plan');
+  assert.equal(forwardSubject(''), 'Fwd:');
+  assert.equal(forwardSubject(undefined), 'Fwd:');
+  const meta = { from: 'Ana <ana@example.com>', date: 'Mon, 2 Nov 2026', subject: 'Plan', to: 'me@example.com' };
+  assert.equal(
+    forwardText('\r\nHello\r\n', meta),
+    '---------- Forwarded message ---------\nFrom: Ana <ana@example.com>\nDate: Mon, 2 Nov 2026\nSubject: Plan\nTo: me@example.com\n\nHello',
+  );
+  assert.match(forwardHtml('<p>Hi</p>', meta), /<div class="gmail_quote"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: Ana &lt;ana@example\.com&gt;.*<\/div><br><p>Hi<\/p><\/div>/);
 });

@@ -34,17 +34,19 @@ test.after(() => {
 const tool = (name, origin, extra = {}) => ({ name, title: name, description: `${name}.`, kind: 'read', inputSchema: {}, handler: async () => name, ...(origin ? { origin } : {}), ...extra });
 
 // 1.39.0: gmail_create_label in place of the generated gmail_users_labels_create, and no gmail_search (a message search;
-// Google's search_threads is gmail_search_threads). 2.19.3: gmail_send and gmail_reply join (matching send_message and reply).
+// Google's search_threads is gmail_search_threads). 2.19.3: gmail_send and gmail_reply join. 2.20.0: gmail_get_draft and gmail_forward join.
 const GMAIL_GOOGLE = [
   'gmail_search_threads',
   'gmail_get_thread',
   'gmail_get_message',
   'gmail_get_attachment',
   'gmail_list_drafts',
+  'gmail_get_draft',
   'gmail_create_draft',
   'gmail_send_draft',
   'gmail_send',
   'gmail_reply',
+  'gmail_forward',
   'gmail_list_labels',
   'gmail_create_label',
   'gmail_label',
@@ -459,13 +461,15 @@ test('every tool a listed toolset names exists in the plugin tool map, and the t
 test('the gmail google list names the official Google tool each one matches (or says why it is kept)', () => {
   const google = readJson('config', 'products.json').products.gmail.toolsets.google;
   const official = new Set(Object.values(google.matches).flat());
-  // Google's Gmail MCP server (developers.google.com/workspace/gmail/api/reference/mcp) plus send_message and reply (2.19.3).
-  for (const name of ['search_threads', 'get_thread', 'get_message', 'list_drafts', 'create_draft', 'send_message', 'reply', 'list_labels', 'create_label', 'label_thread', 'unlabel_thread', 'label_message', 'unlabel_message']) {
+  // Google's Gmail MCP server (developers.google.com/workspace/gmail/api/reference/mcp) plus send_message, reply (2.19.3), get_draft and forward (2.20.0).
+  for (const name of ['search_threads', 'get_thread', 'get_message', 'list_drafts', 'get_draft', 'create_draft', 'send_message', 'reply', 'forward', 'list_labels', 'create_label', 'label_thread', 'unlabel_thread', 'label_message', 'unlabel_message']) {
     assert.ok(official.has(name), `no tool of ours matches ${name}`);
   }
   assert.equal(google.source, 'https://developers.google.com/workspace/gmail/api/reference/mcp', 'the tools_list address answers 404 (checked 2026-10-31)');
+  assert.deepEqual(google.matches.gmail_get_draft, ['get_draft']);
   assert.deepEqual(google.matches.gmail_send, ['send_message']);
   assert.deepEqual(google.matches.gmail_reply, ['reply']);
+  assert.deepEqual(google.matches.gmail_forward, ['forward']);
   assert.deepEqual(google.matches.gmail_send_draft, []);
   assert.doesNotMatch(google.notes.gmail_send_draft, /no send tool/i);
   assert.match(google.notes.gmail_send_draft, /send_message/);

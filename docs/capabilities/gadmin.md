@@ -242,7 +242,7 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `cloudid_assignments_create` | destructive | cloudidentity.inboundSsoAssignments.create | cloud-identity.inboundsso, cloud-platform |
 | `cloudid_assignments_delete` | destructive | cloudidentity.inboundSsoAssignments.delete | cloud-identity.inboundsso, cloud-platform |
 | `cloudid_check_transitive_membership` | read | cloudidentity.groups.memberships.checkTransitiveMembership | cloud-identity.groups, cloud-identity.groups.readonly, +1 more |
-| `cloudid_customers_userinvitations_get` | read | cloudidentity.customers.userinvitations.get | (none) |
+| `cloudid_customers_userinvitations_get` | read | cloudidentity.customers.userinvitations.get | cloud-identity.userinvitations, cloud-platform |
 | `cloudid_devices_cancel_wipe` | write | cloudidentity.devices.cancelWipe | cloud-identity.devices |
 | `cloudid_devices_create` | write | cloudidentity.devices.create | cloud-identity.devices |
 | `cloudid_devices_delete` | destructive | cloudidentity.devices.delete | cloud-identity.devices |
@@ -278,7 +278,7 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `cloudid_inbound_sso_assignments_get` | read | cloudidentity.inboundSsoAssignments.get | cloud-identity.inboundsso, cloud-identity.inboundsso.readonly, +1 more |
 | `cloudid_inbound_sso_assignments_list` | read | cloudidentity.inboundSsoAssignments.list | cloud-identity.inboundsso, cloud-identity.inboundsso.readonly, +1 more |
 | `cloudid_inbound_sso_assignments_patch` | destructive | cloudidentity.inboundSsoAssignments.patch | cloud-identity.inboundsso, cloud-platform |
-| `cloudid_is_invitable_user` | read | cloudidentity.customers.userinvitations.isInvitableUser | (none) |
+| `cloudid_is_invitable_user` | read | cloudidentity.customers.userinvitations.isInvitableUser | cloud-identity.userinvitations, cloud-platform |
 | `cloudid_modify_membership_roles` | write | cloudidentity.groups.memberships.modifyMembershipRoles | cloud-identity.groups, cloud-platform |
 | `cloudid_policies_create` | write | cloudidentity.policies.create | cloud-identity.policies |
 | `cloudid_policies_delete` | destructive | cloudidentity.policies.delete | cloud-identity.policies |
@@ -296,9 +296,9 @@ Google has no official MCP server for this product. The google toolset is a lean
 | `cloudid_search_transitive_groups` | read | cloudidentity.groups.memberships.searchTransitiveGroups | cloud-identity.groups, cloud-identity.groups.readonly, +1 more |
 | `cloudid_search_transitive_memberships` | read | cloudidentity.groups.memberships.searchTransitiveMemberships | cloud-identity.groups, cloud-identity.groups.readonly, +1 more |
 | `cloudid_update_security_settings` | write | cloudidentity.groups.updateSecuritySettings | cloud-identity.groups, cloud-platform |
-| `cloudid_userinvitations_cancel` | destructive | cloudidentity.customers.userinvitations.cancel | (none) |
-| `cloudid_userinvitations_list` | read | cloudidentity.customers.userinvitations.list | (none) |
-| `cloudid_userinvitations_send` | destructive | cloudidentity.customers.userinvitations.send | (none) |
+| `cloudid_userinvitations_cancel` | destructive | cloudidentity.customers.userinvitations.cancel | cloud-identity.userinvitations, cloud-platform |
+| `cloudid_userinvitations_list` | read | cloudidentity.customers.userinvitations.list | cloud-identity.userinvitations, cloud-platform |
+| `cloudid_userinvitations_send` | destructive | cloudidentity.customers.userinvitations.send | cloud-identity.userinvitations, cloud-platform |
 | `clouds_datasources_items_check_access` | read | cloudsearch.debug.datasources.items.checkAccess | cloud_search, cloud_search.debug |
 | `clouds_items_list_forunmappedidentity` | read | cloudsearch.debug.identitysources.items.listForunmappedidentity | cloud_search, cloud_search.debug |
 | `clouds_session_searchapplications_get` | read | cloudsearch.stats.session.searchapplications.get | cloud_search, cloud_search.stats, +1 more |
