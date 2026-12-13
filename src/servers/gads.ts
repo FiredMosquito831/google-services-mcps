@@ -837,7 +837,7 @@ export function buildResources(_cfg: RuntimeConfig): ResourceDef[] {
             apiVersion: ADS_API_VERSION,
             developerTokens: 'Google sunset developer tokens on 2026-09-09; API access belongs to the OAuth Cloud project. When set, developer-token is optional.',
             tools: {
-              googleToolset: ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream'],
+              googleToolset: ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream', 'ads_create_label', 'ads_create_text_asset'],
               curatedWrite: 'ads_mutate (validate_only defaults to true; changes are gated)',
               resources: ['resource://discovery-document', 'resource://metrics', 'resource://segments', 'resource://release-notes'],
             },

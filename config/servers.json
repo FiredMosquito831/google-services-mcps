@@ -1807,6 +1807,8 @@
           "gmail_list_drafts",
           "gmail_create_draft",
           "gmail_send_draft",
+          "gmail_send",
+          "gmail_reply",
           "gmail_list_labels",
           "gmail_create_label",
           "gmail_label",
@@ -2081,6 +2083,7 @@
           "tasks_tasks_get",
           "tasks_tasks_insert",
           "tasks_tasks_patch",
+          "tasks_complete",
           "tasks_tasks_delete",
           "tasks_tasks_move",
           "tasks_tasklists_insert",
@@ -2820,7 +2823,9 @@
           "ads_list_customers",
           "ads_search",
           "ads_resource_metadata",
-          "ads_search_stream"
+          "ads_search_stream",
+          "ads_create_label",
+          "ads_create_text_asset"
         ]
       },
       "label": "Ads and Publisher: Google Ads API (accounts, campaigns, ad groups, ads, keywords, budgets, conversions, assets and GAQL reporting, with every other method through the gateway), plus advertising and publisher APIs: Search Ads 360, Display & Video 360, Campaign Manager, Ad Exchange, AdSense, AdMob, Real-time Bidding and more."

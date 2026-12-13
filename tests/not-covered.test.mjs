@@ -97,7 +97,7 @@ test('gsm scopes: readonly leaves gbusiness with no tool and says so; readwrite 
 test('gsm scopes: with the google toolset, readonly leaves gads (adwords has no read-only form) and gbusiness with no tool', async () => {
   const lines = await notCoveredOf('business', undefined, 'google');
   assert.equal(lines.readonly.length, 2, lines.readonly.join('\n'));
-  assert.match(lines.readonly.find((l) => / of gads /.test(l)), /covers none of the 4 tool\(s\) of gads .*The readwrite profile covers all 4/);
+  assert.match(lines.readonly.find((l) => / of gads /.test(l)), /covers none of the 6 tool\(s\) of gads .*The readwrite profile covers all 6/);
   assert.match(lines.readonly.find((l) => / of gbusiness /.test(l)), /covers none of the 13 tool\(s\) of gbusiness/);
   assert.deepEqual(lines.readwrite, []);
 });

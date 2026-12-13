@@ -2,6 +2,13 @@
 
 All notable changes to the npm package `google-services-mcps`. Each release has a matching GitHub release (`vX.Y.Z`), whose notes are the entry below. Versions 0.1.0 to 0.1.2 are listed on the GitHub releases page.
 
+## 2.19.3 - 2026-12-13
+
+### Changed: Official Google MCP parity for `gmail`, `gtasks`, and `gads` `toolset: google`
+- **`gmail` (`config/products.json`, `src/servers/gmail.ts`, `docs/products/gmail.md`):** Added `gmail_send` (`matches: ["send_message"]`) and `gmail_reply` (`matches: ["reply"]`) to `toolsets.google` (15 tools), keeping `gmail_send_draft` for sending existing drafts, and removed stale `"Google's Gmail MCP server has no send tool"` claims from `gmail_send`/`gmail_reply` descriptions and `gmail_send_draft` notes.
+- **`gtasks` (`config/products.json`, `docs/products/gtasks.md`):** Replaced the stale `"No official Google MCP server for Google Tasks or Google Keep was found"` claim with Google's official `tasksmcp.googleapis.com/mcp/v1` reference (`https://developers.google.com/workspace/tasks/reference/mcp`), added `tasks_complete` (`matches: ["complete_task", "uncomplete_task"]`), and populated official `matches` and notes across the 11 `toolsets.google` tools.
+- **`gads` (`config/products.json`, `src/servers/gads.ts`, `docs/products/gads.md`):** Added narrow mutation wrappers `ads_create_label` (`matches: ["labels_manage_labels"]`) and `ads_create_text_asset` (`matches: ["assets_create_asset"]`)—both defaulting `validate_only: true` and gated by `allow_writes`—to `toolsets.google` (6 tools) and updated `resource://release-notes` `tools.googleToolset`.
+
 ## 2.19.2 - 2026-12-13
 
 ### Fixed: Multi-account union tool registration, pre-call scope guard, scope visibility, and upload discovery hints

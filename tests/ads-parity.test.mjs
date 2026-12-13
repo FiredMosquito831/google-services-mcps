@@ -234,17 +234,31 @@ test('ads_resource_metadata says so when Google knows no fields, and refuses a b
 
 // ---- the google toolset ----
 
-test('the gads google list has the four read tools; ads_mutate stays out', () => {
+test('the gads google list has the four read tools plus ads_create_label and ads_create_text_asset; ads_mutate stays out', () => {
   const google = JSON.parse(readFileSync(join(REPO, 'config', 'products.json'), 'utf8')).products.gads.toolsets.google;
-  assert.deepEqual(google.tools, ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream']);
-  assert.deepEqual(google.matches, { ads_list_customers: ['list_accessible_customers'], ads_search: ['search'], ads_resource_metadata: ['get_resource_metadata'], ads_search_stream: ['search'] });
+  assert.deepEqual(google.tools, ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream', 'ads_create_label', 'ads_create_text_asset']);
+  assert.deepEqual(google.matches, {
+    ads_list_customers: ['list_accessible_customers'],
+    ads_search: ['search'],
+    ads_resource_metadata: ['get_resource_metadata'],
+    ads_search_stream: ['search'],
+    ads_create_label: ['labels_manage_labels'],
+    ads_create_text_asset: ['assets_create_asset'],
+  });
   assert.equal(google.tools.includes('ads_mutate'), false);
   assert.doesNotMatch(google.notes.ads_search, /is read.only, so ads_mutate/);
-  assert.match(google.notes.ads_search, /four read tools plus the four read-only reference resources/);
+  assert.match(google.notes.ads_search, /four read tools and two narrow mutation wrappers/);
   assert.match(google.notes.ads_search_stream, /curated SELECT-only streamed read/);
   assert.match(google.notes.ads_search_stream, /one SearchStream request as one operation however many batches it returns/);
+  assert.match(google.notes.ads_create_label, /validate_only: true/);
+  assert.match(google.notes.ads_create_text_asset, /validate_only: true/);
   const map = JSON.parse(readFileSync(join(REPO, 'plugins', 'gads', 'tool-map.json'), 'utf8'));
-  for (const name of google.tools) assert.equal(map.find((t) => t.name === `mcp__plugin_gads_gads__${name}`)?.kind, 'read', name);
+  for (const name of ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream']) {
+    assert.equal(map.find((t) => t.name === `mcp__plugin_gads_gads__${name}`)?.kind, 'read', name);
+  }
+  for (const name of ['ads_create_label', 'ads_create_text_asset']) {
+    assert.equal(map.find((t) => t.name === `mcp__plugin_gads_gads__${name}`)?.kind, 'dynamic', name);
+  }
 });
 
 test('Q015: built gads server mounts all four read-only MCP reference resources regardless of login or toolset', async () => {
@@ -292,7 +306,7 @@ test('Q015: built gads server mounts all four read-only MCP reference resources 
         assert.ok(parsed.fields.some((f) => f.gaql === 'segments.date'));
       } else if (uri === 'resource://release-notes') {
         assert.equal(parsed.apiVersion, 'v26');
-        assert.deepEqual(parsed.tools.googleToolset, ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream']);
+        assert.deepEqual(parsed.tools.googleToolset, ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream', 'ads_create_label', 'ads_create_text_asset']);
       }
     }
   } finally {

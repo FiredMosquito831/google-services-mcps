@@ -8,7 +8,7 @@ Google Ads API (accounts, campaigns, ad groups, ads, keywords, budgets, conversi
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 341, google 11, curated 17 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 341, google 13, curated 17 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -16,16 +16,18 @@ The tool map (`plugins/<id>/tool-map.json`) also lists these, so the consent hoo
 
 - Sign-in tools of other sign-in kinds: `auth_setup_admin`, `auth_setup_service_account`.
 
-## Toolset google (4)
+## Toolset google (6)
 
 Our read-only google toolset exposes four read tools (matching Google's three read tools with both paged search and SearchStream) plus the four read-only MCP reference resources (`resource://discovery-document`, `resource://metrics`, `resource://segments`, `resource://release-notes`). Google's hosted server also mounts partial asset, video and label mutate tools when those namespaces are enabled, and can be configured read-only by disabling them (https://developers.google.com/google-ads/api/docs/developer-toolkit/mcp-server, https://github.com/googleads/google-ads-mcp).
 
 | Tool | Google's tool | Note |
 |---|---|---|
 | `ads_list_customers` | `list_accessible_customers` | The customer resource names the signed-in user can reach; the digits are the customer_id of the other tools. Google's server exposes it as customers_list_accessible_customers. |
-| `ads_search` | `search` | One page of GAQL, at most 500 rows, given as text or as fields, resource, conditions, orderings and limit (Google's structured form, with PARAMETERS omit_unselected_resource_names=true). It calls googleAds:search, not searchStream, and never sends pageSize; next_page_token with page_token reads the next page. Google's hosted Ads MCP server also mounts narrow asset-creation, video-upload and label mutations when the assets/labels namespaces are enabled, and can be deployed read-only by disabling them; this google profile keeps four read tools plus the four read-only reference resources (resource://discovery-document, resource://metrics, resource://segments, resource://release-notes). ads_mutate (validate first, then gated changes) and generated Ads mutate tools stay in the all and curated toolsets. The manager account is ads_login_customer_id (GSM_ADS_LOGIN_CUSTOMER_ID) unless a call names its own login_customer_id, which applies to that call only. |
+| `ads_search` | `search` | One page of GAQL, at most 500 rows, given as text or as fields, resource, conditions, orderings and limit (Google's structured form, with PARAMETERS omit_unselected_resource_names=true). It calls googleAds:search, not searchStream, and never sends pageSize; next_page_token with page_token reads the next page. Google's hosted Ads MCP server also mounts narrow asset-creation, video-upload and label mutations when the assets/labels namespaces are enabled; this google profile keeps the four read tools and two narrow mutation wrappers (ads_create_label and ads_create_text_asset, both defaulting validate_only: true and gated by allow_writes) plus the four read-only reference resources (resource://discovery-document, resource://metrics, resource://segments, resource://release-notes). General ads_mutate and generated Ads mutate tools stay in the all and curated toolsets. The manager account is ads_login_customer_id (GSM_ADS_LOGIN_CUSTOMER_ID) unless a call names its own login_customer_id, which applies to that call only. |
 | `ads_resource_metadata` | `get_resource_metadata` | The two field queries Google's get_resource_metadata runs (the resource's attributes, then every field selectable with it), as selectable, filterable and sortable name lists. |
 | `ads_search_stream` | `search` | The curated SELECT-only streamed read: googleAds:searchStream joins all batches into one results array, with no row cap and no resume token; only the result limit can cut whole rows. It takes the same query forms and per-call login_customer_id as ads_search. Google documents one SearchStream request as one operation however many batches it returns. |
+| `ads_create_label` | `labels_manage_labels` | Matches label creation in googleads/google-ads-mcp (labels_manage_labels). Defaults validate_only: true (dry-run validation without mutating); live creation requires validate_only: false, allow_writes, and confirmation. |
+| `ads_create_text_asset` | `assets_create_asset` | Matches text-asset creation in googleads/google-ads-mcp (assets_create_asset). Defaults validate_only: true (dry-run validation without mutating); live creation requires validate_only: false, allow_writes, and confirmation. |
 
 ## Curated tools (14)
 

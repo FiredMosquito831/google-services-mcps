@@ -2175,6 +2175,8 @@
             "gmail_list_drafts",
             "gmail_create_draft",
             "gmail_send_draft",
+            "gmail_send",
+            "gmail_reply",
             "gmail_list_labels",
             "gmail_create_label",
             "gmail_label",
@@ -2200,6 +2202,12 @@
               "create_draft"
             ],
             "gmail_send_draft": [],
+            "gmail_send": [
+              "send_message"
+            ],
+            "gmail_reply": [
+              "reply"
+            ],
             "gmail_list_labels": [
               "list_labels"
             ],
@@ -2220,7 +2228,9 @@
           "notes": {
             "gmail_create_label": "Takes Google's create_label arguments (a display name and an optional text and background colour). Google's reference page lists the tool, though its toolset table there names the other ten (checked 2026-10-31). Before 1.39.0 the list held the generated gmail_users_labels_create, which takes Gmail's raw Label body.",
             "gmail_get_attachment": "Google's get_message lists attachment ids, but no tool of Google's server downloads them. Kept so the ids lead somewhere; it is a read.",
-            "gmail_send_draft": "Google's Gmail server has no send tool. Kept so a draft made with gmail_create_draft can be sent; it is destructive, so it asks first.",
+            "gmail_send_draft": "Sends an existing draft made with gmail_create_draft (Google's send_message also accepts a draftId). Kept so sending a saved draft stays a dedicated tool; it is destructive, so it asks twice and previews the draft first.",
+            "gmail_send": "Matches send_message in Google's Gmail MCP server for direct email sends (use gmail_send_draft to send an existing draft). It is destructive, so it asks twice and previews recipients and body.",
+            "gmail_reply": "Matches reply in Google's Gmail MCP server (threads with threadId, In-Reply-To and References). It is destructive, so it asks twice and previews recipients and subject.",
             "gmail_label": "One tool for threads and messages (label_thread and label_message in Google's server). Trash and Spam are refused here, as Google's label tools refuse them.",
             "gmail_unlabel": "One tool for threads and messages (unlabel_thread and unlabel_message in Google's server). Taking mail out of Trash is gmail_untrash.",
             "gmail_trash": "Google's label tools send Trash and Spam to tools outside its public list. Kept so mail can still go to Trash; it is destructive, so it asks first and shows what moves.",
@@ -2622,7 +2632,7 @@
       },
       "toolsets": {
         "google": {
-          "source": "No official Google MCP server for Google Tasks or Google Keep was found (Google's Cloud and Workspace MCP lists, 2026-10-29; a negative, not confirmed by Google); a lean set chosen here.",
+          "source": "https://developers.google.com/workspace/tasks/reference/mcp",
           "preferScopes": {
             "readwrite": [
               "https://www.googleapis.com/auth/keep.readonly"
@@ -2634,6 +2644,7 @@
             "tasks_tasks_get",
             "tasks_tasks_insert",
             "tasks_tasks_patch",
+            "tasks_complete",
             "tasks_tasks_delete",
             "tasks_tasks_move",
             "tasks_tasklists_insert",
@@ -2641,28 +2652,45 @@
             "keep_notes_get"
           ],
           "matches": {
-            "tasks_tasklists_list": [],
-            "tasks_tasks_list": [],
-            "tasks_tasks_get": [],
-            "tasks_tasks_insert": [],
-            "tasks_tasks_patch": [],
-            "tasks_tasks_delete": [],
+            "tasks_tasklists_list": [
+              "list_task_lists"
+            ],
+            "tasks_tasks_list": [
+              "list_tasks"
+            ],
+            "tasks_tasks_get": [
+              "get_task"
+            ],
+            "tasks_tasks_insert": [
+              "create_task"
+            ],
+            "tasks_tasks_patch": [
+              "update_task"
+            ],
+            "tasks_complete": [
+              "complete_task",
+              "uncomplete_task"
+            ],
+            "tasks_tasks_delete": [
+              "delete_task"
+            ],
             "tasks_tasks_move": [],
             "tasks_tasklists_insert": [],
             "keep_notes_list": [],
             "keep_notes_get": []
           },
           "notes": {
-            "tasks_tasklists_list": "Your task lists and their ids. Start here; @default is your first list.",
-            "tasks_tasks_list": "The tasks of one list, with due dates and status. Completed tasks need showHidden true as well as showCompleted; dueMin and dueMax narrow by date.",
-            "tasks_tasks_get": "One task with its notes, due date, status and links.",
-            "tasks_tasks_insert": "Adds a task to a list (as a subtask with parent). A write, so it asks first.",
-            "tasks_tasks_patch": "Changes only the fields given: title, notes, due date, or status completed. A write, so it asks first.",
-            "tasks_tasks_delete": "Deletes a task. Destructive, so it asks twice.",
-            "tasks_tasks_move": "Reorders a task: another position in its list, under a parent (a subtask), or into another list (destinationTasklist). A write, so it asks first.",
-            "tasks_tasklists_insert": "Makes a new task list. A write, so it asks first.",
-            "keep_notes_list": "Google Keep notes, read only here (filter by trashed or create and update time). Google documents the Keep API for Google Workspace; whether a personal account can use it is not verified.",
-            "keep_notes_get": "One Keep note with its text or list items."
+            "tasks_tasklists_list": "Matches list_task_lists in Google's Tasks MCP server (tasksmcp.googleapis.com/mcp/v1). Lists your task lists and their ids; @default is your first list.",
+            "tasks_tasks_list": "Matches list_tasks in Google's Tasks MCP server. Completed tasks need showHidden true as well as showCompleted; dueMin and dueMax narrow by date.",
+            "tasks_tasks_get": "Matches get_task in Google's Tasks MCP server: one task with its notes, due date, status and links.",
+            "tasks_tasks_insert": "Matches create_task in Google's Tasks MCP server (also supports creating a subtask with parent). A write, so it asks first.",
+            "tasks_tasks_patch": "Matches update_task in Google's Tasks MCP server: changes only the fields given (title, notes, due date, or status). A write, so it asks first.",
+            "tasks_complete": "Matches complete_task and uncomplete_task in Google's Tasks MCP server: marks a task completed (default) or reopens it as needsAction, reading its title before asking for approval.",
+            "tasks_tasks_delete": "Matches delete_task in Google's Tasks MCP server. Destructive, so it asks twice.",
+            "tasks_tasks_move": "Not in Google's Tasks MCP server; kept so tasks can be reordered, nested under a parent, or moved into another list (destinationTasklist). A write, so it asks first.",
+            "tasks_tasklists_insert": "Not in Google's Tasks MCP server; kept so a new task list can be created without leaving the google toolset. A write, so it asks first.",
+            "keep_notes_list": "No official Google MCP server exists for Google Keep; kept (optional --with keep) for read-only Keep note listing. Google documents the Keep API for Google Workspace; whether a personal account can use it is not verified.",
+            "keep_notes_get": "No official Google MCP server exists for Google Keep; kept (optional --with keep) to read one Keep note with its text or list items."
           }
         }
       },
@@ -3695,7 +3723,9 @@
             "ads_list_customers",
             "ads_search",
             "ads_resource_metadata",
-            "ads_search_stream"
+            "ads_search_stream",
+            "ads_create_label",
+            "ads_create_text_asset"
           ],
           "matches": {
             "ads_list_customers": [
@@ -3709,13 +3739,21 @@
             ],
             "ads_search_stream": [
               "search"
+            ],
+            "ads_create_label": [
+              "labels_manage_labels"
+            ],
+            "ads_create_text_asset": [
+              "assets_create_asset"
             ]
           },
           "notes": {
             "ads_list_customers": "The customer resource names the signed-in user can reach; the digits are the customer_id of the other tools. Google's server exposes it as customers_list_accessible_customers.",
-            "ads_search": "One page of GAQL, at most 500 rows, given as text or as fields, resource, conditions, orderings and limit (Google's structured form, with PARAMETERS omit_unselected_resource_names=true). It calls googleAds:search, not searchStream, and never sends pageSize; next_page_token with page_token reads the next page. Google's hosted Ads MCP server also mounts narrow asset-creation, video-upload and label mutations when the assets/labels namespaces are enabled, and can be deployed read-only by disabling them; this google profile keeps four read tools plus the four read-only reference resources (resource://discovery-document, resource://metrics, resource://segments, resource://release-notes). ads_mutate (validate first, then gated changes) and generated Ads mutate tools stay in the all and curated toolsets. The manager account is ads_login_customer_id (GSM_ADS_LOGIN_CUSTOMER_ID) unless a call names its own login_customer_id, which applies to that call only.",
+            "ads_search": "One page of GAQL, at most 500 rows, given as text or as fields, resource, conditions, orderings and limit (Google's structured form, with PARAMETERS omit_unselected_resource_names=true). It calls googleAds:search, not searchStream, and never sends pageSize; next_page_token with page_token reads the next page. Google's hosted Ads MCP server also mounts narrow asset-creation, video-upload and label mutations when the assets/labels namespaces are enabled; this google profile keeps the four read tools and two narrow mutation wrappers (ads_create_label and ads_create_text_asset, both defaulting validate_only: true and gated by allow_writes) plus the four read-only reference resources (resource://discovery-document, resource://metrics, resource://segments, resource://release-notes). General ads_mutate and generated Ads mutate tools stay in the all and curated toolsets. The manager account is ads_login_customer_id (GSM_ADS_LOGIN_CUSTOMER_ID) unless a call names its own login_customer_id, which applies to that call only.",
             "ads_search_stream": "The curated SELECT-only streamed read: googleAds:searchStream joins all batches into one results array, with no row cap and no resume token; only the result limit can cut whole rows. It takes the same query forms and per-call login_customer_id as ads_search. Google documents one SearchStream request as one operation however many batches it returns.",
-            "ads_resource_metadata": "The two field queries Google's get_resource_metadata runs (the resource's attributes, then every field selectable with it), as selectable, filterable and sortable name lists."
+            "ads_resource_metadata": "The two field queries Google's get_resource_metadata runs (the resource's attributes, then every field selectable with it), as selectable, filterable and sortable name lists.",
+            "ads_create_label": "Matches label creation in googleads/google-ads-mcp (labels_manage_labels). Defaults validate_only: true (dry-run validation without mutating); live creation requires validate_only: false, allow_writes, and confirmation.",
+            "ads_create_text_asset": "Matches text-asset creation in googleads/google-ads-mcp (assets_create_asset). Defaults validate_only: true (dry-run validation without mutating); live creation requires validate_only: false, allow_writes, and confirmation."
           }
         }
       },

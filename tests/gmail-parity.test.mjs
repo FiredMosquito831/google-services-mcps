@@ -83,9 +83,14 @@ test('kinds follow classifyMethod: label and unlabel (modify) write, trash destr
   };
   assert.deepEqual(expect, { gmail_search_threads: 'read', gmail_get_thread: 'read', gmail_label: 'write', gmail_unlabel: 'write', gmail_trash: 'destructive', gmail_untrash: 'write' });
   for (const [name, kind] of Object.entries(expect)) assert.equal(tools.get(name).kind, kind, name);
-  for (const name of ['gmail_search_threads', 'gmail_get_thread', 'gmail_label', 'gmail_unlabel']) {
+  for (const name of ['gmail_search_threads', 'gmail_get_thread', 'gmail_label', 'gmail_unlabel', 'gmail_send', 'gmail_reply']) {
     assert.match(tools.get(name).description, /Google's Gmail MCP server/, `${name} names the official tool it matches`);
   }
+  for (const name of ['gmail_send', 'gmail_reply']) {
+    assert.doesNotMatch(tools.get(name).description, /no send tool/i, `${name} does not contain stale claim`);
+  }
+  assert.match(tools.get('gmail_send').description, /send_message/);
+  assert.match(tools.get('gmail_reply').description, /\breply\b/);
 });
 
 test('search_threads: thread-level results with each message summarised; page size 10 by default, at most 50; trash on request', async () => {

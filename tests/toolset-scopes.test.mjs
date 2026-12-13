@@ -31,6 +31,7 @@ const sorted = (list) => [...list].sort();
 const registry = () => loadRegistry(DIST('core/registry.js'));
 
 // 1.39.0: gmail_create_label in place of gmail_users_labels_create, and no gmail_search.
+// 2.19.3: gmail_send and gmail_reply join.
 const GMAIL_GOOGLE = [
   'gmail_create_draft',
   'gmail_create_label',
@@ -40,7 +41,9 @@ const GMAIL_GOOGLE = [
   'gmail_label',
   'gmail_list_drafts',
   'gmail_list_labels',
+  'gmail_reply',
   'gmail_search_threads',
+  'gmail_send',
   'gmail_send_draft',
   'gmail_trash',
   'gmail_unlabel',
@@ -357,9 +360,8 @@ test('requirements: the lean gmeet, gtasks and gapps lists resolve to the narrow
   // Since 1.33.0 readwrite keeps the reads' reach over every space the user can see (scopePolicy.prefer).
   assert.deepEqual(meet.readwrite, [G('meetings.space.created'), G('meetings.space.readonly')]);
   const tasks = await resolved('gtasks', ['keep']);
-  // 10 since 2.7.0: tasks_tasks_move and tasks_tasklists_insert join the list. Both need only the tasks scope the list
-  // already asks for, so the scope lists below do not move.
-  assert.equal(tasks.n, 10);
+  // 11 since 2.19.3: tasks_complete joins the list (needs tasks scope, already requested).
+  assert.equal(tasks.n, 11);
   assert.deepEqual(tasks.readonly.scopes, [G('keep.readonly'), G('tasks.readonly')]);
   // The Keep reads list keep and keep.readonly; the greedy rule takes the write scope on a tie, as in the all toolset.
   // The list has no Keep write, so since 1.25.0 it prefers keep.readonly.
@@ -393,15 +395,15 @@ test('requirements: the lean gmeet, gtasks and gapps lists resolve to the narrow
   assert.equal(apps.readwrite.includes('https://mail.google.com/'), false);
 });
 
-test('requirements: the gads google list (4 reads, no gateway) resolves to adwords; adwords has no read-only form', async () => {
+test('requirements: the gads google list (6 tools, no gateway) resolves to adwords; adwords has no read-only form', async () => {
   const { cfg } = tempTokens();
   const google = await requirementsFor(['gads'], cfg, { ...quiet, toolset: 'google' });
-  assert.deepEqual(toolsOf(google), ['ads_list_customers', 'ads_resource_metadata', 'ads_search', 'ads_search_stream']);
+  assert.deepEqual(toolsOf(google), ['ads_create_label', 'ads_create_text_asset', 'ads_list_customers', 'ads_resource_metadata', 'ads_search', 'ads_search_stream']);
   assert.equal(google.filter((r) => r.gateway).length, 0, 'no api_call in the list, so no gateway method counts');
-  // Google Ads publishes no read-only scope, so a readonly login covers none of the four, as with the all toolset.
+  // Google Ads publishes no read-only scope, so a readonly login covers none of the six, as with the all toolset.
   const readonly = resolveScopes(google, 'readonly');
   assert.deepEqual(readonly.scopes, []);
-  assert.deepEqual(readonly.uncovered.sort(), ['gads/ads_list_customers', 'gads/ads_resource_metadata', 'gads/ads_search', 'gads/ads_search_stream']);
+  assert.deepEqual(readonly.uncovered.sort(), ['gads/ads_create_label', 'gads/ads_create_text_asset', 'gads/ads_list_customers', 'gads/ads_resource_metadata', 'gads/ads_search', 'gads/ads_search_stream']);
   assert.deepEqual(resolveScopes(google, 'readwrite').scopes, [G('adwords')]);
   assert.deepEqual(resolveScopes(google, 'full').scopes, [G('adwords')]);
 });

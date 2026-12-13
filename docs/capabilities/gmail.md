@@ -8,7 +8,7 @@ Gmail mailboxes, messages, labels and settings, plus Gmail Postmaster Tools.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 115, google 20, curated 27 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 115, google 22, curated 27 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -16,7 +16,7 @@ The tool map (`plugins/<id>/tool-map.json`) also lists these, so the consent hoo
 
 - Sign-in tools of other sign-in kinds: `auth_setup_admin`, `auth_setup_service_account`.
 
-## Toolset google (13)
+## Toolset google (15)
 
 The tools that match Google's official MCP server for this product (https://developers.google.com/workspace/gmail/api/reference/mcp).
 
@@ -28,7 +28,9 @@ The tools that match Google's official MCP server for this product (https://deve
 | `gmail_get_attachment` | (none) | Google's get_message lists attachment ids, but no tool of Google's server downloads them. Kept so the ids lead somewhere; it is a read. |
 | `gmail_list_drafts` | `list_drafts` |  |
 | `gmail_create_draft` | `create_draft` |  |
-| `gmail_send_draft` | (none) | Google's Gmail server has no send tool. Kept so a draft made with gmail_create_draft can be sent; it is destructive, so it asks first. |
+| `gmail_send_draft` | (none) | Sends an existing draft made with gmail_create_draft (Google's send_message also accepts a draftId). Kept so sending a saved draft stays a dedicated tool; it is destructive, so it asks twice and previews the draft first. |
+| `gmail_send` | `send_message` | Matches send_message in Google's Gmail MCP server for direct email sends (use gmail_send_draft to send an existing draft). It is destructive, so it asks twice and previews recipients and body. |
+| `gmail_reply` | `reply` | Matches reply in Google's Gmail MCP server (threads with threadId, In-Reply-To and References). It is destructive, so it asks twice and previews recipients and subject. |
 | `gmail_list_labels` | `list_labels` |  |
 | `gmail_create_label` | `create_label` | Takes Google's create_label arguments (a display name and an optional text and background colour). Google's reference page lists the tool, though its toolset table there names the other ten (checked 2026-10-31). Before 1.39.0 the list held the generated gmail_users_labels_create, which takes Gmail's raw Label body. |
 | `gmail_label` | `label_thread`, `label_message` | One tool for threads and messages (label_thread and label_message in Google's server). Trash and Spam are refused here, as Google's label tools refuse them. |

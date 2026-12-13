@@ -227,7 +227,9 @@
           "ads_list_customers",
           "ads_search",
           "ads_resource_metadata",
-          "ads_search_stream"
+          "ads_search_stream",
+          "ads_create_label",
+          "ads_create_text_asset"
         ]
       },
       "scopes": [

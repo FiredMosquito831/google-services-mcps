@@ -1100,7 +1100,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       name: 'gmail_send',
       title: 'Send Gmail message',
       description:
-        "Send a new email now: plain text, HTML or both, with attachments from local files. Sending cannot be undone, so it asks first and the approval shows the recipients, subject, attachment names and sizes and the start of the body. Google's Gmail MCP server has no send tool; its create_draft is gmail_create_draft here. To answer a message in its thread, use gmail_reply.",
+        "Send a new email now (matches send_message in Google's Gmail MCP server): plain text, HTML or both, with attachments from local files. Sending cannot be undone, so it asks first and the approval shows the recipients, subject, attachment names and sizes and the start of the body. To save a draft first, use gmail_create_draft (and gmail_send_draft to send it); to answer a message in its thread, use gmail_reply.",
       kind: 'destructive',
       scopes: googleScopes('https://mail.google.com/', 'gmail.compose', 'gmail.modify', 'gmail.send'),
       inputSchema: {
@@ -1127,7 +1127,7 @@ export async function buildTools(cfg: RuntimeConfig): Promise<ToolDef[]> {
       name: 'gmail_reply',
       title: 'Reply to a Gmail message',
       description:
-        "Reply now to one message, in its thread: to its sender (Reply-To when set), or with reply_all also to its To and Cc, never to this account. Subject \"Re: \" plus the original; threadId, In-Reply-To and References are set so Gmail and other mail programs keep the thread. Optionally quotes the original. Sending cannot be undone, so it asks first and the approval shows the recipients and subject. Google's Gmail MCP server has no send tool; to review before sending, use gmail_create_draft with reply_to_message_id.",
+        "Reply now to one message, in its thread (matches reply in Google's Gmail MCP server): to its sender (Reply-To when set), or with reply_all also to its To and Cc, never to this account. Subject \"Re: \" plus the original; threadId, In-Reply-To and References are set so Gmail and other mail programs keep the thread. Optionally quotes the original. Sending cannot be undone, so it asks first and the approval shows the recipients and subject. To review before sending, use gmail_create_draft with reply_to_message_id.",
       kind: 'destructive',
       scopes: googleScopes('https://mail.google.com/', 'gmail.modify'),
       inputSchema: {

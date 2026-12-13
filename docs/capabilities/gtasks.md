@@ -8,7 +8,7 @@ Google Tasks task lists and tasks, plus Google Keep notes.
 
 Read tools never ask. Write, destructive and dynamic tools ask before they run, unless the plugin option `confirmation` is set to `off` or `destructive-only` (see docs/SECURITY.md).
 
-Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 32, google 17, curated 10 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
+Toolsets (the plugin option `toolset`, `GSM_TOOLSET`): all 32, google 18, curated 10 tools, each counting the 7 runtime tools this server registers (`account_remove`, `account_set_default`, `accounts_list`, `auth_login`, `auth_setup_client`, `auth_status`, `health`). "(all)" means the product has no such toolset yet, so it lists every tool.
 
 ## Not registered by this server (2)
 
@@ -16,22 +16,23 @@ The tool map (`plugins/<id>/tool-map.json`) also lists these, so the consent hoo
 
 - Sign-in tools of other sign-in kinds: `auth_setup_admin`, `auth_setup_service_account`.
 
-## Toolset google (10)
+## Toolset google (11)
 
-Google has no official MCP server for this product. The google toolset is a lean set chosen here: No official Google MCP server for Google Tasks or Google Keep was found (Google's Cloud and Workspace MCP lists, 2026-10-29; a negative, not confirmed by Google); a lean set chosen here.
+The tools that match Google's official MCP server for this product (https://developers.google.com/workspace/tasks/reference/mcp).
 
 | Tool | Google's tool | Note |
 |---|---|---|
-| `tasks_tasklists_list` | (none) | Your task lists and their ids. Start here; @default is your first list. |
-| `tasks_tasks_list` | (none) | The tasks of one list, with due dates and status. Completed tasks need showHidden true as well as showCompleted; dueMin and dueMax narrow by date. |
-| `tasks_tasks_get` | (none) | One task with its notes, due date, status and links. |
-| `tasks_tasks_insert` | (none) | Adds a task to a list (as a subtask with parent). A write, so it asks first. |
-| `tasks_tasks_patch` | (none) | Changes only the fields given: title, notes, due date, or status completed. A write, so it asks first. |
-| `tasks_tasks_delete` | (none) | Deletes a task. Destructive, so it asks twice. |
-| `tasks_tasks_move` | (none) | Reorders a task: another position in its list, under a parent (a subtask), or into another list (destinationTasklist). A write, so it asks first. |
-| `tasks_tasklists_insert` | (none) | Makes a new task list. A write, so it asks first. |
-| `keep_notes_list` | (none) | Google Keep notes, read only here (filter by trashed or create and update time). Google documents the Keep API for Google Workspace; whether a personal account can use it is not verified. |
-| `keep_notes_get` | (none) | One Keep note with its text or list items. |
+| `tasks_tasklists_list` | `list_task_lists` | Matches list_task_lists in Google's Tasks MCP server (tasksmcp.googleapis.com/mcp/v1). Lists your task lists and their ids; @default is your first list. |
+| `tasks_tasks_list` | `list_tasks` | Matches list_tasks in Google's Tasks MCP server. Completed tasks need showHidden true as well as showCompleted; dueMin and dueMax narrow by date. |
+| `tasks_tasks_get` | `get_task` | Matches get_task in Google's Tasks MCP server: one task with its notes, due date, status and links. |
+| `tasks_tasks_insert` | `create_task` | Matches create_task in Google's Tasks MCP server (also supports creating a subtask with parent). A write, so it asks first. |
+| `tasks_tasks_patch` | `update_task` | Matches update_task in Google's Tasks MCP server: changes only the fields given (title, notes, due date, or status). A write, so it asks first. |
+| `tasks_complete` | `complete_task`, `uncomplete_task` | Matches complete_task and uncomplete_task in Google's Tasks MCP server: marks a task completed (default) or reopens it as needsAction, reading its title before asking for approval. |
+| `tasks_tasks_delete` | `delete_task` | Matches delete_task in Google's Tasks MCP server. Destructive, so it asks twice. |
+| `tasks_tasks_move` | (none) | Not in Google's Tasks MCP server; kept so tasks can be reordered, nested under a parent, or moved into another list (destinationTasklist). A write, so it asks first. |
+| `tasks_tasklists_insert` | (none) | Not in Google's Tasks MCP server; kept so a new task list can be created without leaving the google toolset. A write, so it asks first. |
+| `keep_notes_list` | (none) | No official Google MCP server exists for Google Keep; kept (optional --with keep) for read-only Keep note listing. Google documents the Keep API for Google Workspace; whether a personal account can use it is not verified. |
+| `keep_notes_get` | (none) | No official Google MCP server exists for Google Keep; kept (optional --with keep) to read one Keep note with its text or list items. |
 
 ## Curated tools (10)
 

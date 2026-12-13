@@ -34,7 +34,7 @@ test.after(() => {
 const tool = (name, origin, extra = {}) => ({ name, title: name, description: `${name}.`, kind: 'read', inputSchema: {}, handler: async () => name, ...(origin ? { origin } : {}), ...extra });
 
 // 1.39.0: gmail_create_label in place of the generated gmail_users_labels_create, and no gmail_search (a message search;
-// Google's search_threads is gmail_search_threads).
+// Google's search_threads is gmail_search_threads). 2.19.3: gmail_send and gmail_reply join (matching send_message and reply).
 const GMAIL_GOOGLE = [
   'gmail_search_threads',
   'gmail_get_thread',
@@ -43,6 +43,8 @@ const GMAIL_GOOGLE = [
   'gmail_list_drafts',
   'gmail_create_draft',
   'gmail_send_draft',
+  'gmail_send',
+  'gmail_reply',
   'gmail_list_labels',
   'gmail_create_label',
   'gmail_label',
@@ -99,7 +101,7 @@ const CLASSROOM_GOOGLE = [
   'classroom_create_announcement',
   'classroom_get_guardians',
 ];
-/** The lean lists of the products with no official Google MCP server (1.15.0). */
+/** The lean lists of the products with no official Google MCP server (1.15.0; gtasks moved to TASKS_GOOGLE in 2.19.3). */
 const LEAN_GOOGLE = {
   gmeet: [
     'meet_spaces_create',
@@ -116,19 +118,6 @@ const LEAN_GOOGLE = {
     'meet_conference_records_recordings_list',
     'meet_records_smart_notes_list',
   ],
-  // 2.7.0: the move and the task list create join the list (review of gtasks, section C).
-  gtasks: [
-    'tasks_tasklists_list',
-    'tasks_tasks_list',
-    'tasks_tasks_get',
-    'tasks_tasks_insert',
-    'tasks_tasks_patch',
-    'tasks_tasks_delete',
-    'tasks_tasks_move',
-    'tasks_tasklists_insert',
-    'keep_notes_list',
-    'keep_notes_get',
-  ],
   gapps: [
     'appsscript_projects_get',
     'appsscript_get_content',
@@ -143,8 +132,22 @@ const LEAN_GOOGLE = {
     'appsscript_scripts_run',
   ],
 };
-/** The gads list (Q016): Google's official reads plus the curated SearchStream read; all four are reads. */
-const ADS_GOOGLE = ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream'];
+/** The gtasks list (2.19.3): Google's official tasksmcp.googleapis.com tools plus lean move, list-create and Keep reads. */
+const TASKS_GOOGLE = [
+  'tasks_tasklists_list',
+  'tasks_tasks_list',
+  'tasks_tasks_get',
+  'tasks_tasks_insert',
+  'tasks_tasks_patch',
+  'tasks_complete',
+  'tasks_tasks_delete',
+  'tasks_tasks_move',
+  'tasks_tasklists_insert',
+  'keep_notes_list',
+  'keep_notes_get',
+];
+/** The gads list (2.19.3): Google's official reads, curated SearchStream read, and narrow label/text-asset creation. */
+const ADS_GOOGLE = ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream', 'ads_create_label', 'ads_create_text_asset'];
 /** The ganalytics list: Google's 13 Google Analytics MCP tools (Q027), through four generated and eight curated tools. */
 const ANALYTICS_GOOGLE = [
   'gaadmin_acct_summaries_list',
@@ -456,14 +459,16 @@ test('every tool a listed toolset names exists in the plugin tool map, and the t
 test('the gmail google list names the official Google tool each one matches (or says why it is kept)', () => {
   const google = readJson('config', 'products.json').products.gmail.toolsets.google;
   const official = new Set(Object.values(google.matches).flat());
-  // The 11 tools of Google's Gmail MCP server (developers.google.com/workspace/gmail/api/reference/mcp: ten in its
-  // toolset table, and the create_label tool page).
-  for (const name of ['search_threads', 'get_thread', 'get_message', 'list_drafts', 'create_draft', 'list_labels', 'create_label', 'label_thread', 'unlabel_thread', 'label_message', 'unlabel_message']) {
+  // Google's Gmail MCP server (developers.google.com/workspace/gmail/api/reference/mcp) plus send_message and reply (2.19.3).
+  for (const name of ['search_threads', 'get_thread', 'get_message', 'list_drafts', 'create_draft', 'send_message', 'reply', 'list_labels', 'create_label', 'label_thread', 'unlabel_thread', 'label_message', 'unlabel_message']) {
     assert.ok(official.has(name), `no tool of ours matches ${name}`);
   }
   assert.equal(google.source, 'https://developers.google.com/workspace/gmail/api/reference/mcp', 'the tools_list address answers 404 (checked 2026-10-31)');
+  assert.deepEqual(google.matches.gmail_send, ['send_message']);
+  assert.deepEqual(google.matches.gmail_reply, ['reply']);
   assert.deepEqual(google.matches.gmail_send_draft, []);
-  assert.match(google.notes.gmail_send_draft, /no send tool/);
+  assert.doesNotMatch(google.notes.gmail_send_draft, /no send tool/i);
+  assert.match(google.notes.gmail_send_draft, /send_message/);
   // 1.39.0: create_label is the curated gmail_create_label; search_threads only gmail_search_threads (gmail_search searches
   // messages, so it is no longer in the list; the all and curated toolsets keep it).
   assert.deepEqual(google.matches.gmail_create_label, ['create_label']);
@@ -624,9 +629,9 @@ test("the gclassroom google list covers 15 of the 16 tools of Google's Classroom
   assert.deepEqual(google.matches.classroom_get_course, []);
 });
 
-test('the gmeet, gtasks and gapps google lists are lean sets: no official server, every tool says why it is kept', () => {
+test('the gmeet and gapps google lists are lean sets: no official server, every tool says why it is kept', () => {
   const products = readJson('config', 'products.json').products;
-  const names = { gmeet: 'Google Meet', gtasks: 'Google Tasks or Google Keep', gapps: 'Apps Script' };
+  const names = { gmeet: 'Google Meet', gapps: 'Apps Script' };
   for (const [id, tools] of Object.entries(LEAN_GOOGLE)) {
     const google = products[id].toolsets.google;
     assert.deepEqual(google.tools, tools, id);
@@ -636,20 +641,38 @@ test('the gmeet, gtasks and gapps google lists are lean sets: no official server
       assert.ok(typeof google.notes[tool] === 'string' && google.notes[tool].length > 10, `${id}/${tool} has a note`);
     }
   }
-  // Kept out: the member and space deletes of Meet, the list deletes and clear of Tasks, the Keep writes, the Apps Script
-  // deployment delete and the Marketplace licence reads.
+  // Kept out: the member and space deletes of Meet, the Apps Script deployment delete and the Marketplace licence reads.
   for (const name of ['meet_spaces_members_delete', 'meet_spaces_end_active_conference']) assert.equal(LEAN_GOOGLE.gmeet.includes(name), false, name);
-  for (const name of ['tasks_tasklists_delete', 'tasks_tasks_clear', 'keep_notes_create', 'keep_notes_delete']) assert.equal(LEAN_GOOGLE.gtasks.includes(name), false, name);
   for (const name of ['appsscript_projects_deployments_delete', 'appsmarket_user_license_get', 'appsscript_projects_create']) assert.equal(LEAN_GOOGLE.gapps.includes(name), false, name);
   // Since 2.5.0 the redeploy is in it, and the create says why it is not the way to ship a new version.
   assert.equal(LEAN_GOOGLE.gapps.length, 10);
   assert.match(products.gapps.toolsets.google.notes.appsscript_projects_deployments_create, /NEW deployment/);
-  // The kinds in the plugin tool maps: scripts.run is destructive, tasks.delete is destructive, the rest as classified.
+  // The kinds in the plugin tool maps: scripts.run is destructive, the rest as classified.
   const kindOf = (id, tool) => readJson('plugins', id, 'tool-map.json').find((t) => t.name === `mcp__plugin_${id}_${id}__${tool}`).kind;
   assert.equal(kindOf('gapps', 'appsscript_scripts_run'), 'destructive');
-  assert.equal(kindOf('gtasks', 'tasks_tasks_delete'), 'destructive');
   assert.equal(kindOf('gmeet', 'meet_spaces_create'), 'write');
   assert.match(products.gapps.toolsets.google.notes.appsscript_scripts_run, /asks twice/);
+});
+
+test("the gtasks google list matches Google's Tasks MCP server and keeps lean extras", () => {
+  const google = readJson('config', 'products.json').products.gtasks.toolsets.google;
+  assert.deepEqual(google.tools, TASKS_GOOGLE);
+  assert.equal(google.source, 'https://developers.google.com/workspace/tasks/reference/mcp');
+  const official = new Set(Object.values(google.matches).flat());
+  for (const name of ['list_task_lists', 'list_tasks', 'get_task', 'create_task', 'update_task', 'complete_task', 'uncomplete_task', 'delete_task']) {
+    assert.ok(official.has(name), `no tool of ours matches ${name}`);
+  }
+  assert.deepEqual(google.matches.tasks_complete, ['complete_task', 'uncomplete_task']);
+  for (const extra of ['tasks_tasks_move', 'tasks_tasklists_insert', 'keep_notes_list', 'keep_notes_get']) {
+    assert.deepEqual(google.matches[extra], [], extra);
+    assert.ok(typeof google.notes[extra] === 'string' && google.notes[extra].length > 10, `${extra} has a note`);
+  }
+  for (const name of ['tasks_tasklists_delete', 'tasks_tasks_clear', 'keep_notes_create', 'keep_notes_delete']) {
+    assert.equal(TASKS_GOOGLE.includes(name), false, name);
+  }
+  const kindOf = (tool) => readJson('plugins', 'gtasks', 'tool-map.json').find((t) => t.name === `mcp__plugin_gtasks_gtasks__${tool}`).kind;
+  assert.equal(kindOf('tasks_tasks_delete'), 'destructive');
+  assert.equal(kindOf('tasks_complete'), 'write');
 });
 
 test('both registry loaders carry the toolsets: the CLI conversion of config/products.json and a plugin servers.json', () => {
@@ -660,6 +683,7 @@ test('both registry loaders carry the toolsets: the CLI conversion of config/pro
   assert.deepEqual(reg.servers.find((s) => s.name === 'gcontacts').toolsets, { google: CONTACTS_GOOGLE });
   assert.deepEqual(reg.servers.find((s) => s.name === 'gclassroom').toolsets, { google: CLASSROOM_GOOGLE });
   for (const [id, tools] of Object.entries(LEAN_GOOGLE)) assert.deepEqual(reg.servers.find((s) => s.name === id).toolsets, { google: tools }, id);
+  assert.deepEqual(reg.servers.find((s) => s.name === 'gtasks').toolsets, { google: TASKS_GOOGLE });
   assert.deepEqual(reg.servers.find((s) => s.name === 'gads').toolsets, { google: ADS_GOOGLE });
   assert.deepEqual(reg.servers.find((s) => s.name === 'ganalytics').toolsets, { google: ANALYTICS_GOOGLE });
   assert.deepEqual(reg.servers.find((s) => s.name === 'gmerchant').toolsets, { google: MERCHANT_GOOGLE });
@@ -956,7 +980,7 @@ test('runServer: google on gclassroom lists its 19 tools and the runtime tools, 
   for (const t of google) assert.deepEqual(t, unset.find((u) => u.name === t.name), t.name);
 });
 
-test('runServer: google on gads lists its 4 reads and the runtime tools, with the same schemas as all; ads_mutate is hidden', async () => {
+test('runServer: google on gads lists its 4 reads, 2 narrow mutations, and the runtime tools, with the same schemas as all; ads_mutate is hidden', async () => {
   const dir = tempDir('gsm-toolset-gads-');
   const entry = curatedEntry(dir, 'gads', 'gads');
   const tokenDir = fakeLogin(dir, 'gads', 'business');
@@ -965,7 +989,12 @@ test('runServer: google on gads lists its 4 reads and the runtime tools, with th
   const google = await withClient(entry, childEnv(dir, tokenDir, { GSM_TOOLSET: 'google' }), async (c) => ({ tools: await listTools(c), health: await health(c) }));
   assert.deepEqual(google.tools.map((t) => t.name), [...ADS_GOOGLE, ...RUNTIME_OAUTH].sort());
   for (const t of google.tools) assert.deepEqual(t, unset.find((u) => u.name === t.name), t.name);
-  for (const name of ADS_GOOGLE) assert.equal(google.tools.find((t) => t.name === name).annotations.readOnlyHint, true, name);
+  for (const name of ['ads_list_customers', 'ads_search', 'ads_resource_metadata', 'ads_search_stream']) {
+    assert.equal(google.tools.find((t) => t.name === name).annotations.readOnlyHint, true, name);
+  }
+  for (const name of ['ads_create_label', 'ads_create_text_asset']) {
+    assert.equal(google.tools.find((t) => t.name === name).annotations.readOnlyHint, false, name);
+  }
   assert.deepEqual(google.health.toolset, { requested: 'google', effective: 'google', outsideToolset: unset.length - google.tools.length });
 });
 
@@ -1213,10 +1242,10 @@ test('runServer: google on gplay (service account key) lists its 18 configured t
   assert.equal(google.health.toolset.effective, 'google');
 });
 
-test('runServer: google on gtasks and gapps lists the lean list and the runtime tools, with the same schemas as all', async () => {
-  // gmeet left the pure-generated path in 2.6.0; gapps gained curated appsscript_get_content for Q038.
+test('runServer: google on gtasks and gapps lists the configured google list and the runtime tools, with the same schemas as all', async () => {
+  // gmeet left the pure-generated path in 2.6.0; gapps gained curated appsscript_get_content for Q038; gtasks gained tasks_complete in 2.19.3.
   const entries = [
-    ['gtasks', LEAN_GOOGLE.gtasks, (dir) => curatedEntry(dir, 'gtasks', 'gtasks')],
+    ['gtasks', TASKS_GOOGLE, (dir) => curatedEntry(dir, 'gtasks', 'gtasks')],
     ['gapps', LEAN_GOOGLE.gapps, (dir) => curatedEntry(dir, 'gapps', 'gapps')],
   ];
   for (const [id, tools, makeEntry] of entries) {

@@ -107,6 +107,8 @@
           "gmail_list_drafts",
           "gmail_create_draft",
           "gmail_send_draft",
+          "gmail_send",
+          "gmail_reply",
           "gmail_list_labels",
           "gmail_create_label",
           "gmail_label",
